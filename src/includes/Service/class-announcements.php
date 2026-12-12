@@ -68,6 +68,20 @@ class Announcements {
 	}
 
 	/**
+	 * Which of some members have stopped announcements, in one query.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param array<int, object> $members Member rows.
+	 * @return int[] Their IDs.
+	 */
+	public function stopped_among( array $members ): array {
+		$this->meta->prime( array_map( 'intval', wp_list_pluck( $members, 'id' ) ) );
+
+		return array_map( 'intval', array_values( wp_list_pluck( array_filter( $members, array( $this, 'stopped' ) ), 'id' ) ) );
+	}
+
+	/**
 	 * Stop announcements for a member, or start them again.
 	 *
 	 * @since 0.7.0

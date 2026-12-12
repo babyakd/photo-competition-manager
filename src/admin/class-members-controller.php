@@ -14,6 +14,7 @@ use PhotoCompetitionManager\Admin\Traits\Form_Rendering;
 use PhotoCompetitionManager\Repository\Competition_Types_Repository;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
+use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Competition_Archive;
 use PhotoCompetitionManager\Service\Competition_Labels;
 use PhotoCompetitionManager\Service\Competition_Entry;
@@ -357,6 +358,10 @@ class Members_Controller {
 			if ( Competition_Archive::settings()['enabled'] ) {
 				$this->members->set_images_public( $member_id, isset( $_POST['member_images_public'] ) );
 			}
+			// The form only offers this for a member who stopped them, and never to stop them: that's the member's choice.
+			if ( isset( $_POST['member_announcements_on'] ) ) {
+				( new Announcements() )->set( $this->members->find( $member_id ), true );
+			}
 
 			add_settings_error(
 				'photo_competition_members',
@@ -684,12 +689,16 @@ class Members_Controller {
 			$type_filter = '';
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading filter input for list table.
+		$only_stopped = isset( $_GET['announcements'] ) && 'stopped' === $_GET['announcements'];
+
 		$all_members = $this->members->all( 10000, false );
+		$stopped_ids = ( new Announcements() )->stopped_among( $all_members );
 
 		// Apply filters.
 		$members = array_filter(
 			$all_members,
-			function ( $member ) use ( $search, $status_filter, $grade_filter, $type_filter ) {
+			function ( $member ) use ( $search, $status_filter, $grade_filter, $type_filter, $only_stopped, $stopped_ids ) {
 				// Search filter (name or email).
 				if ( ! empty( $search ) ) {
 					$search_lower = strtolower( $search );
@@ -723,6 +732,11 @@ class Members_Controller {
 					}
 				}
 
+				// Announcements filter.
+				if ( $only_stopped && ! in_array( (int) $member->id, $stopped_ids, true ) ) {
+					return false;
+				}
+
 				return true;
 			}
 		);
@@ -751,15 +765,15 @@ class Members_Controller {
 		if ( 'edit' !== $member_action ) {
 			// Display filter form.
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted pre-escaped partial HTML.
-			echo $this->render_filters( $search, $status_filter, $grade_filter, $grade_options, $type_options, $type_filter );
+			echo $this->render_filters( $search, $status_filter, $grade_filter, $grade_options, $type_options, $type_filter, $only_stopped );
 
 			if ( empty( $members ) ) {
-				$has_filters = ! empty( $search ) || ! empty( $status_filter ) || ! empty( $grade_filter ) || '' !== $type_filter;
+				$has_filters = ! empty( $search ) || ! empty( $status_filter ) || ! empty( $grade_filter ) || '' !== $type_filter || $only_stopped;
 				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted pre-escaped partial HTML.
 				echo $this->render_template( 'admin/members/empty-state.php', array( 'has_filters' => $has_filters ) );
 			} else {
 				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted pre-escaped partial HTML.
-				echo $this->render_members_table( $members, $all_members, $active_competition, $grade_options, $type_options );
+				echo $this->render_members_table( $members, $all_members, $active_competition, $grade_options, $type_options, $stopped_ids );
 			}
 
 			// Show create and import forms after the list.
@@ -859,9 +873,10 @@ class Members_Controller {
 	 * @param  array<string,string> $grade_options Grade slug => label options.
 	 * @param  array<int,string>    $type_options  Type ID => name; empty unless the club has several types.
 	 * @param  string               $type_filter   Current type filter: a type ID, "none" or "".
+	 * @param  bool                 $only_stopped  Whether only members who stopped announcements are listed.
 	 * @return string
 	 */
-	private function render_filters( string $search, string $status_filter, string $grade_filter, array $grade_options, array $type_options, string $type_filter ): string {
+	private function render_filters( string $search, string $status_filter, string $grade_filter, array $grade_options, array $type_options, string $type_filter, bool $only_stopped ): string {
 		return $this->render_template(
 			'admin/members/filters.php',
 			array(
@@ -871,6 +886,7 @@ class Members_Controller {
 				'grade_options' => $grade_options,
 				'type_options'  => $type_options,
 				'type_filter'   => $type_filter,
+				'only_stopped'  => $only_stopped,
 			)
 		);
 	}
@@ -883,9 +899,10 @@ class Members_Controller {
 	 * @param  object|null          $active_competition Active competition, if any.
 	 * @param  array<string,string> $grade_options      Grade slug => label options.
 	 * @param  array<int,string>    $type_options       Type ID => name; empty unless the club has several types.
+	 * @param  int[]                $stopped_ids        IDs of the members who stopped announcements.
 	 * @return string
 	 */
-	private function render_members_table( array $members, array $all_members, ?object $active_competition, array $grade_options, array $type_options ): string {
+	private function render_members_table( array $members, array $all_members, ?object $active_competition, array $grade_options, array $type_options, array $stopped_ids ): string {
 		$total_count    = count( $all_members );
 		$filtered_count = count( $members );
 
@@ -977,6 +994,7 @@ class Members_Controller {
 				'upload_url'      => $upload_url,
 				'voting_link_url' => $voting_link_url,
 				'type_label'      => $type_options[ (int) $member->type_id ] ?? '',
+				'stopped'         => in_array( (int) $member->id, $stopped_ids, true ),
 			);
 		}
 
@@ -1091,6 +1109,7 @@ class Members_Controller {
 				'type_options'  => $type_options,
 				'member_type'   => null === $member->type_id ? null : (int) $member->type_id,
 				'archive_on'    => Competition_Archive::settings()['enabled'],
+				'stopped'       => ( new Announcements() )->stopped( $member ),
 			)
 		);
 	}

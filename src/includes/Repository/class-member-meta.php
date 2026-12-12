@@ -54,6 +54,16 @@ class Member_Meta {
 	}
 
 	/**
+	 * Load every value of many members in one query, so get() needs none for them.
+	 *
+	 * @param int[] $member_ids Member IDs.
+	 * @return void
+	 */
+	public function prime( array $member_ids ): void {
+		update_meta_cache( self::TYPE, $member_ids );
+	}
+
+	/**
 	 * Set a member's value for a key.
 	 *
 	 * @param int    $member_id Member ID.

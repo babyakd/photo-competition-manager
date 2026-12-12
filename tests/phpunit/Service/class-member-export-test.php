@@ -17,6 +17,7 @@ use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Upload_Token_Repository;
 use PhotoCompetitionManager\Repository\Voting_Token_Repository;
 use PhotoCompetitionManager\Service\Event_Logger;
+use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Named_Voter;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
 use PhotoCompetitionManager\Tests\Member_Fixtures;
@@ -69,9 +70,17 @@ class Member_Export_Test extends WP_UnitTestCase {
 				'Email'  => 'jane@example.com',
 				'Grade'  => 'Beginner',
 				'Active' => 'Yes',
+				'Emails about future competitions' => 'On',
 			),
 			$this->only( $items, 'photo-competition-member' )[0]
 		);
+	}
+
+	public function test_exporting_a_member_says_they_stopped_emails_about_future_competitions(): void {
+		$jane = $this->members->find( $this->create_member( 'Jane Doe', 'jane@example.com' ) );
+		( new Announcements() )->set( $jane, false );
+
+		$this->assertSame( 'Off', $this->only( $this->export( 'jane@example.com' ), 'photo-competition-member' )[0]['Emails about future competitions'] );
 	}
 
 	public function test_exporting_a_deactivated_members_real_address_finds_their_marked_record(): void {
