@@ -42,6 +42,10 @@ function photo_competition_manager_uninstall() {
 	// Delete all uploaded competition files and directories.
 	photo_competition_manager_delete_upload_directories();
 
+	// Delete ZIPs that cancelled originals downloads left in uploads before 0.7.0.
+	require_once __DIR__ . '/includes/Install/class-uninstaller.php';
+	\PhotoCompetitionManager\Install\Uninstaller::delete_old_export_zips();
+
 	// Drop all custom database tables.
 	photo_competition_manager_drop_tables();
 }

@@ -91,6 +91,17 @@ class Uninstaller_Test extends WP_UnitTestCase {
 		$this->assertFalse( wp_next_scheduled( 'photo_comp_send_email_job', array( 'email_job_c' ) ) );
 	}
 
+	public function test_delete_old_export_zips_removes_the_folder_earlier_versions_left_in_uploads(): void {
+		// Before 0.7.0 a cancelled originals download left its ZIP here.
+		$folder = wp_upload_dir()['basedir'] . '/photo-competition-manager-temp';
+		$this->assertTrue( wp_mkdir_p( $folder ) );
+		$this->assertNotFalse( file_put_contents( $folder . '/originals-spring-show.zip', 'zip' ) );
+
+		Uninstaller::delete_old_export_zips();
+
+		$this->assertDirectoryDoesNotExist( $folder );
+	}
+
 	public function test_drop_tables_drops_every_table_the_plugin_creates(): void {
 		global $wpdb;
 		$created = array();

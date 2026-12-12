@@ -19,7 +19,6 @@ use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Service\Entries;
 use PhotoCompetitionManager\Tests\Photo_Uploads;
 use PhotoCompetitionManager\Tests\Workflow_Fixtures;
-use RuntimeException;
 use ZipArchive;
 
 /**
@@ -234,6 +233,37 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 		$zip->close();
 	}
 
+	public function test_the_originals_zip_is_built_where_the_site_cant_serve_it_under_a_name_no_one_can_guess(): void {
+		$this->competition_id = $this->create_competition();
+		$originals            = array( 11 => $this->original_in( '2026/09', 'jane-doe-colour-original.jpg' ) );
+		$screen               = new Export_Screen();
+
+		$first             = $screen->build_originals_zip( $this->competition_id, $originals );
+		$this->tmp_files[] = $first;
+		$second            = $screen->build_originals_zip( $this->competition_id, $originals );
+		$this->tmp_files[] = $second;
+
+		$this->assertIsString( $first );
+		$this->assertFileExists( $first );
+		$this->assertStringStartsNotWith( wp_upload_dir()['basedir'], $first );
+		$this->assertNotSame( $first, $second );
+	}
+
+	public function test_the_originals_zip_is_deleted_when_the_request_ends_even_if_the_download_never_finished(): void {
+		$this->competition_id = $this->create_competition();
+		// Only this test's cleanup runs at the simulated end of the request; the test case restores the hooks.
+		remove_all_actions( 'shutdown' );
+
+		$zip_path          = ( new Export_Screen() )->build_originals_zip( $this->competition_id, array( 11 => $this->original_in( '2026/09', 'jane-doe-colour-original.jpg' ) ) );
+		$this->tmp_files[] = $zip_path;
+		$this->assertFileExists( $zip_path );
+
+		// A cancelled download, a timeout or a fatal error all end the request here, as does exit after streaming.
+		do_action( 'shutdown' );
+
+		$this->assertFileDoesNotExist( $zip_path );
+	}
+
 	public function test_an_original_that_cant_be_added_fails_the_zip(): void {
 		$this->competition_id = $this->create_competition();
 		$missing              = wp_upload_dir()['basedir'] . '/2026/09/gone-original.jpg';
@@ -290,10 +320,8 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 		Workflow_Fixtures::set_stage( $this->competition_id, 'colour', Competition_Workflow::STAGE_VOTING );
 
 		// Building the ZIP is too late: the download would start and the refusal couldn't be shown.
-		$no_zip = function () {
-			throw new RuntimeException( 'The ZIP was built before the refusal.' );
-		};
-		add_filter( 'upload_dir', $no_zip );
+		$zips = get_temp_dir() . 'originals-export-comp*';
+		$this->assertSame( array(), glob( $zips ) );
 
 		$this->set_post(
 			array(
@@ -309,10 +337,9 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 			$this->fail( 'Expected the export to be refused.' );
 		} catch ( \WPDieException $e ) {
 			$this->assertStringContainsString( 'accepting votes', $e->getMessage() );
-		} finally {
-			remove_filter( 'upload_dir', $no_zip );
 		}
 
+		$this->assertSame( array(), glob( $zips ), 'The ZIP was built before the refusal.' );
 		$this->assertFileExists( $original );
 	}
 
