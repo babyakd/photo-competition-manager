@@ -26,6 +26,10 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
   * Registrations made before the update still work: their link's page fills in the name and grade they typed
 * **Public forms**
   * The sign-up forms and the forms that ask for an upload link, voting links or a member page link now match the image upload form: labels above wide fields, and a clear blue button. Each competition on the registration page has its own box. If you styled these forms with your own CSS, check they still look right
+* **Emails about future competitions**
+  * Members can turn emails about competitions that haven't opened yet on or off on their member page. The plugin doesn't send these emails yet, and the choice doesn't affect any other email, such as upload links, voting links and results
+  * The Members screen marks members who turned them off and has a filter for them. If a member asks to get them again, you can turn them back on from the member's edit form
+  * The choice is in the member's data export, and the suggested privacy policy text mentions it
 
 = 0.6.0 =
 * **Before you upgrade**
