@@ -10,6 +10,7 @@ namespace PhotoCompetitionManager\Tests\Frontend;
 use PhotoCompetitionManager\Frontend\Member_Page_Shortcode;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
+use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Competition_Archive;
 use PhotoCompetitionManager\Service\Member_Entries;
 use PhotoCompetitionManager\Service\Member_Page_Link;
@@ -366,5 +367,38 @@ class Member_Page_Shortcode_Test extends WP_UnitTestCase {
 			),
 			( new Member_Visibility() )->status( ( new Members_Repository() )->find( (int) $this->ann->id ) )
 		);
+	}
+
+	/**
+	 * Whether the page shows announcements as on.
+	 *
+	 * @param string $html Page.
+	 * @return bool
+	 */
+	private function shows_announcements_on( string $html ): bool {
+		$this->assertSame( 1, preg_match( '/name="announcements" value="(on|off)"\s+checked/', $html, $chosen ) );
+
+		return 'on' === $chosen[1];
+	}
+
+	public function test_a_member_with_no_entries_can_turn_emails_about_future_competitions_off_and_on(): void {
+		$this->assertTrue( $this->shows_announcements_on( $this->open( $this->ann_key() ) ) );
+
+		foreach ( array( 'off', 'on' ) as $choice ) {
+			$_GET     = array( Member_Page_Link::QUERY_ARG => $this->ann_key() );
+			$_POST    = array( 'photo_comp_announcements' => '1', 'announcements' => $choice );
+			$_REQUEST = $_POST;
+			$location = '';
+			try {
+				( new Member_Page_Shortcode() )->handle_visibility();
+			} catch ( Redirect_Exception $e ) {
+				$location = $e->getMessage();
+			}
+			$html = $this->follow( $location );
+
+			$this->assertSame( 'on' === $choice, ( new Announcements() )->may_send( $this->ann ) );
+			$this->assertSame( 'on' === $choice, $this->shows_announcements_on( $html ) );
+			$this->assertStringContainsString( '<p class="success">', $html );
+		}
 	}
 }
