@@ -14,6 +14,7 @@ use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Competition_Entry;
 use PhotoCompetitionManager\Service\Competition_Labels;
 use PhotoCompetitionManager\Service\Registration;
+use PhotoCompetitionManager\Service\Unsubscribe_Link;
 use PhotoCompetitionManager\Support\Competition_Settings;
 use PhotoCompetitionManager\Support\Link_Request_Form;
 
@@ -201,6 +202,9 @@ class Registration_Shortcode {
 		$blocked = $this->registration()->wont_enter( $registration );
 		if ( null !== $blocked ) {
 			$this->render_outcome( $blocked );
+			if ( 'already_entrant' === $blocked['status'] && $registration->stop_announcements ) {
+				$this->render_stop_link( $registration->member );
+			}
 			return $this->ends_here( $blocked );
 		}
 
@@ -297,6 +301,23 @@ class Registration_Shortcode {
 			'already_entrant' => 'notice',
 		);
 		echo '<p class="' . esc_attr( $classes[ $outcome['status'] ] ?? 'error' ) . '">' . esc_html( $outcome['message'] ) . '</p>';
+	}
+
+	/**
+	 * The link to stop announcements, for an entrant who ticked the opt-out
+	 * box. They have nothing to finish, so the tick isn't applied, and opening
+	 * the emailed link must not change anything.
+	 *
+	 * @param object $member Member row.
+	 * @return void
+	 */
+	private function render_stop_link( object $member ): void {
+		if ( ( new Announcements() )->stopped( $member ) ) {
+			return;
+		}
+
+		echo '<p>' . esc_html__( 'You asked not to be emailed about future competitions. Use this link to stop those emails:', 'photo-competition-manager' )
+			. ' <a href="' . esc_url( ( new Unsubscribe_Link() )->url( $member ) ) . '">' . esc_html__( 'Stop emails about future competitions', 'photo-competition-manager' ) . '</a></p>';
 	}
 
 	/**

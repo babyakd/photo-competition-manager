@@ -14,6 +14,7 @@ use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Registrations_Repository;
 use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Registration;
+use PhotoCompetitionManager\Service\Unsubscribe_Link;
 use PhotoCompetitionManager\Tests\Type_Fixtures;
 use WP_UnitTestCase;
 
@@ -401,6 +402,33 @@ class Registration_Shortcode_Test extends WP_UnitTestCase {
 		$this->finish( $this->emailed_key() );
 
 		$this->assertTrue( ( new Announcements() )->stopped( ( new Members_Repository() )->find_by_email( 'new@example.com' ) ) );
+	}
+
+	/**
+	 * They have nothing to finish, so the tick isn't applied. Opening the
+	 * link changes nothing, since mail scanners open links too.
+	 */
+	public function test_an_entrant_who_ticked_the_opt_out_box_gets_their_link_to_stop_the_emails(): void {
+		$member        = ( new Members_Repository() )->find( $this->member( 'ann@example.com' ) );
+		$announcements = new Announcements();
+		$link          = esc_url( ( new Unsubscribe_Link() )->url( $member ) );
+		( new Entrants_Repository() )->add( (int) $this->competition->id, (int) $member->id );
+		$this->post_form(
+			array(
+				'member_email'       => 'ann@example.com',
+				'stop_announcements' => '1',
+			)
+		);
+		$key = $this->emailed_key();
+
+		$page = $this->open_link( $key );
+
+		$this->assertStringContainsString( 'already entered', $page );
+		$this->assertStringContainsString( $link, $page );
+		$this->assertFalse( $announcements->stopped( $member ) );
+
+		$announcements->set( $member, false );
+		$this->assertStringNotContainsString( $link, $this->open_link( $key ) );
 	}
 
 	public function test_a_refused_or_expired_form_keeps_the_opt_out_box_ticked(): void {

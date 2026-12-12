@@ -11,8 +11,9 @@ defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 
 /**
  * A registration holds the email address someone signed up with, and whether
- * they opted out of announcements, until they finish from the emailed link. Its name and grade are empty, except in rows
- * from before 0.7.0. Its key is stored only as a hash.
+ * they opted out of announcements, until they finish from the emailed link.
+ * Its name and grade are empty, except in rows from before 0.7.0. Its key is
+ * stored only as a hash.
  *
  * @since 0.6.0
  */
