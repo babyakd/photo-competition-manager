@@ -1518,9 +1518,9 @@ class Activator {
 			KEY member_id (member_id)
 		) {$charset_collate};";
 
-		// A registration waiting for its email address to be confirmed. It holds
-		// what was typed into the form until then, and is deleted when it's
-		// confirmed or expires.
+		// A registration waiting for its emailed link to be used. It holds the
+		// email address until then, and is deleted when they finish signing up or
+		// it expires. The name and grade are empty, except in rows from before 0.7.0.
 		$registrations = "CREATE TABLE {$wpdb->prefix}photocomp_registrations (
 			id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			competition_id BIGINT UNSIGNED NOT NULL,

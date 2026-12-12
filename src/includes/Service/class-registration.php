@@ -370,6 +370,14 @@ class Registration {
 			return self::outcome( 'invalid_input', __( 'Choose a grade.', 'photo-competition-manager' ) );
 		}
 
+		// Saved while the link still waits, so it works again if the name can't be saved.
+		if ( $member ) {
+			$member = $this->rename( $registration->competition, $member, $name );
+			if ( is_wp_error( $member ) ) {
+				return self::outcome( 'refused', $member->get_error_message() );
+			}
+		}
+
 		// Deleted before entering them, so a second request with the same link finds nothing.
 		if ( ! $this->registrations->delete( (int) $registration->id ) ) {
 			return $this->used_or_invalid( $used_key );
@@ -382,7 +390,7 @@ class Registration {
 		$outcome = self::outcome( 'registered', sprintf( __( "Thanks, you're signed up for %s. We've emailed you the details.", 'photo-competition-manager' ), $title ) );
 		$this->remember_use( $used_key, (int) $competition->id, 0, $outcome );
 
-		$member = $member ? $this->rename( $member, $name ) : $this->create_member( $competition, $registration->email, $name, $grade );
+		$member = $member ?? $this->create_member( $competition, $registration->email, $name, $grade );
 		if ( is_wp_error( $member ) ) {
 			delete_transient( $used_key );
 			return self::outcome( 'refused', $member->get_error_message() );
@@ -397,7 +405,7 @@ class Registration {
 	/**
 	 * Why confirming a registration wouldn't enter anyone, as confirm()
 	 * would answer, or null when it would. Changes nothing, so the page an
-	 * emailed link opens can show it in place of the Confirm button.
+	 * emailed link opens can show it in place of the form.
 	 *
 	 * @since 0.6.0
 	 * @param object $registration Registration row from pending().
@@ -414,7 +422,7 @@ class Registration {
 			return self::outcome( 'already_entrant', sprintf( __( "You're already entered in %s, so nothing has changed.", 'photo-competition-manager' ), $title ) );
 		}
 
-		$refusal = $this->refusal( $competition, $title, $registration, $member );
+		$refusal = $this->refusal( $competition, $title, $member );
 
 		return null === $refusal ? null : self::outcome( 'refused', $refusal );
 	}
@@ -461,13 +469,12 @@ class Registration {
 	/**
 	 * Why a registration can't be confirmed, or null when it can.
 	 *
-	 * @param object      $competition  Competition row.
-	 * @param string      $title        Competition title.
-	 * @param object      $registration Registration row.
-	 * @param object|null $member       The member holding its address, if any.
+	 * @param object      $competition Competition row.
+	 * @param string      $title       Competition title.
+	 * @param object|null $member      The member holding its address, if any.
 	 * @return string|null
 	 */
-	private function refusal( object $competition, string $title, object $registration, ?object $member ): ?string {
+	private function refusal( object $competition, string $title, ?object $member ): ?string {
 		if ( ! $this->is_open( $competition ) ) {
 			/* translators: %s: Competition title */
 			return sprintf( __( 'Registration for %s has closed, so you can\'t enter it now.', 'photo-competition-manager' ), $title );
@@ -516,13 +523,15 @@ class Registration {
 	}
 
 	/**
-	 * Save the name a member signed up with, if they changed it.
+	 * Save the name a member signed up with, if they changed it, and log
+	 * the old one, so the organiser can tell who it was.
 	 *
-	 * @param object $member Member row.
-	 * @param string $name   Name submitted.
+	 * @param object $competition Competition row.
+	 * @param object $member      Member row.
+	 * @param string $name        Name submitted.
 	 * @return object|WP_Error Member row, or why the name couldn't be saved.
 	 */
-	private function rename( object $member, string $name ) {
+	private function rename( object $competition, object $member, string $name ) {
 		if ( $name === (string) $member->name ) {
 			return $member;
 		}
@@ -534,6 +543,14 @@ class Registration {
 
 		$renamed       = clone $member;
 		$renamed->name = $name;
+
+		$this->log(
+			$competition,
+			'member_renamed',
+			/* translators: 1: Old member name, 2: New member name */
+			sprintf( __( '%1$s changed their name to %2$s when signing up.', 'photo-competition-manager' ), $member->name, $name ),
+			$renamed
+		);
 
 		return $renamed;
 	}

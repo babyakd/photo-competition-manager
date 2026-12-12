@@ -10,6 +10,7 @@ namespace PhotoCompetitionManager\Tests\Service;
 use PhotoCompetitionManager\Repository\Competition_Types_Repository;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Entrants_Repository;
+use PhotoCompetitionManager\Repository\Logs_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Registrations_Repository;
 use PhotoCompetitionManager\Service\Registration;
@@ -306,6 +307,29 @@ class Registration_Test extends WP_UnitTestCase {
 		$this->assertSame( 'Ann Renamed', $member->name );
 		$this->assertSame( 'beginner', $member->grade );
 		$this->assertSame( $this->types['Individual'], (int) $this->members->find( $member_id )->type_id );
+		$this->assertSame( array( $member_id ), $this->entrants->member_ids( (int) $competition->id ) );
+
+		// The organiser can find out who the new name used to be.
+		$logs = ( new Logs_Repository() )->find_by_competition( (int) $competition->id, 50, 0, array( 'event_type' => 'member_renamed' ) );
+		$this->assertCount( 1, $logs );
+		$this->assertStringContainsString( 'Ann On File', $logs[0]->description );
+		$this->assertStringContainsString( 'Ann Renamed', $logs[0]->description );
+	}
+
+	public function test_a_name_that_could_not_be_saved_leaves_the_link_working(): void {
+		$competition = $this->competition();
+		$member_id   = $this->member( 'ann@example.com' );
+		$key         = $this->register( $competition, 'ann@example.com' );
+		$fail        = static function ( string $query ): string {
+			return preg_match( '/^UPDATE `\w*photocomp_members`/', $query ) ? '' : $query;
+		};
+
+		add_filter( 'query', $fail );
+		$failed = $this->confirm( $key, 'Ann Renamed' );
+		remove_filter( 'query', $fail );
+
+		$this->assertSame( 'refused', $failed['status'] );
+		$this->assertSame( 'registered', $this->confirm( $key, 'Ann Renamed' )['status'] );
 		$this->assertSame( array( $member_id ), $this->entrants->member_ids( (int) $competition->id ) );
 	}
 

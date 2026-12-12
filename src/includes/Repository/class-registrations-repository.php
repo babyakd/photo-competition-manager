@@ -10,8 +10,9 @@ namespace PhotoCompetitionManager\Repository;
 defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 
 /**
- * A registration holds what someone typed into the registration form until
- * they confirm it from the emailed link. Its key is stored only as a hash.
+ * A registration holds the email address someone signed up with until they
+ * finish from the emailed link. Its name and grade are empty, except in rows
+ * from before 0.7.0. Its key is stored only as a hash.
  *
  * @since 0.6.0
  */
