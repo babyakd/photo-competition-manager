@@ -11,6 +11,8 @@ defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 
 use PhotoCompetitionManager\Repository\Member_Meta;
 
+use function PhotoCompetitionManager\Support\site_name;
+
 /**
  * An announcement is an email about a competition that hasn't opened yet. A
  * member can stop them, which stops no other email. The choice is kept as
@@ -65,6 +67,22 @@ class Announcements {
 	 */
 	public function stopped( object $member ): bool {
 		return '1' === $this->meta->get( (int) $member->id, self::META_KEY );
+	}
+
+	/**
+	 * What someone signing up is told about announcements, on the page and in
+	 * the email confirming they're entered.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @return string Unescaped.
+	 */
+	public static function sign_up_notice(): string {
+		return sprintf(
+			/* translators: %s: Site name */
+			__( "We'll use this address for this competition, and may also email you about future competitions from %s. You can stop those at any time.", 'photo-competition-manager' ),
+			site_name()
+		);
 	}
 
 	/**

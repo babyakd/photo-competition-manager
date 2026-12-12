@@ -13,7 +13,9 @@ use PhotoCompetitionManager\Repository\Entrants_Repository;
 use PhotoCompetitionManager\Repository\Logs_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Registrations_Repository;
+use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Registration;
+use PhotoCompetitionManager\Service\Unsubscribe_Link;
 use PhotoCompetitionManager\Tests\Type_Fixtures;
 use PhotoCompetitionManager\Tests\Upload_Link_Assertions;
 use PhotoCompetitionManager\Tests\Workflow_Fixtures;
@@ -154,11 +156,12 @@ class Registration_Test extends WP_UnitTestCase {
 	 * @param object        $competition Competition row.
 	 * @param string        $email       Email typed in.
 	 * @param callable|null $clock       Clock for the request.
+	 * @param bool          $opt_out     Whether the box to stop announcements was ticked.
 	 * @return string Key, or '' when no link was emailed.
 	 */
-	private function register( object $competition, string $email = 'new@example.com', ?callable $clock = null ): string {
+	private function register( object $competition, string $email = 'new@example.com', ?callable $clock = null, bool $opt_out = false ): string {
 		$before = count( $this->sent_mail );
-		$this->assertTrue( ( new Registration( $clock ) )->request( (int) $competition->id, $email, self::PAGE ) );
+		$this->assertTrue( ( new Registration( $clock ) )->request( (int) $competition->id, $email, self::PAGE, $opt_out ) );
 
 		$sent = array_slice( $this->sent_mail, $before );
 		if ( ! $sent ) {
@@ -733,15 +736,93 @@ class Registration_Test extends WP_UnitTestCase {
 	}
 
 	public function test_a_pending_registration_is_exported_and_erased_by_email(): void {
-		$this->register( $this->competition(), 'new@example.com' );
+		$this->register( $this->competition(), 'new@example.com', null, true );
 		$registration = new Registration();
 
 		$export = $registration->export( 'new@example.com' );
 		$values = wp_list_pluck( $export['data'][0]['data'], 'value' );
 		$this->assertContains( 'new@example.com', $values );
+		$this->assertContains(
+			array(
+				'name'  => 'Opted out of emails about future competitions',
+				'value' => 'Yes',
+			),
+			$export['data'][0]['data']
+		);
 
 		$erased = $registration->erase( 'new@example.com' );
 		$this->assertTrue( $erased['items_removed'] );
 		$this->assertSame( array(), $registration->export( 'new@example.com' )['data'] );
+	}
+
+	/**
+	 * Whether the member with an address has stopped announcements.
+	 *
+	 * @param string $email Address.
+	 * @return bool
+	 */
+	private function stopped( string $email ): bool {
+		return ( new Announcements() )->stopped( $this->members->find_by_email( $email ) );
+	}
+
+	public function test_opting_out_of_announcements_counts_once_they_finish_signing_up(): void {
+		$competition = $this->competition();
+		$this->member( 'ann@example.com' );
+		$new    = $this->register( $competition, 'new@example.com', null, true );
+		$member = $this->register( $competition, 'ann@example.com', null, true );
+		$this->assertFalse( $this->stopped( 'ann@example.com' ), 'anyone can type in her address' );
+
+		$this->confirm( $new );
+		$this->confirm( $member );
+
+		$this->assertTrue( $this->stopped( 'new@example.com' ) );
+		$this->assertTrue( $this->stopped( 'ann@example.com' ) );
+	}
+
+	public function test_signing_up_without_opting_out_leaves_the_members_choice_alone(): void {
+		$competition = $this->competition();
+		$this->member( 'ann@example.com' );
+		$this->member( 'bob@example.com' );
+		( new Announcements() )->set( $this->members->find_by_email( 'bob@example.com' ), false );
+
+		$this->confirm( $this->register( $competition, 'ann@example.com' ) );
+		$this->confirm( $this->register( $competition, 'bob@example.com' ) );
+
+		$this->assertFalse( $this->stopped( 'ann@example.com' ) );
+		$this->assertTrue( $this->stopped( 'bob@example.com' ) );
+	}
+
+	/**
+	 * Someone who notices the box after sending the form sends it again. No
+	 * second link is emailed, so the first one carries the choice.
+	 */
+	public function test_opting_out_when_asking_again_soon_after_counts_for_the_link_already_sent(): void {
+		$competition = $this->competition();
+		$key         = $this->register( $competition );
+		$bystander   = $this->register( $competition, 'other@example.com' );
+
+		$this->assertSame( '', $this->register( $competition, 'new@example.com', null, true ) );
+		$this->confirm( $key );
+		$this->confirm( $bystander );
+
+		$this->assertTrue( $this->stopped( 'new@example.com' ) );
+		$this->assertFalse( $this->stopped( 'other@example.com' ) );
+	}
+
+	public function test_the_entrant_email_has_a_link_to_stop_announcements_unless_they_have(): void {
+		update_option( 'blogname', "Cork's Camera Club" );
+		$competition     = $this->competition();
+		$gets_them       = $this->register( $competition );
+		$opted_out       = $this->register( $competition, 'out@example.com', null, true );
+		$this->sent_mail = array();
+
+		$this->confirm( $gets_them );
+		$this->confirm( $opted_out );
+
+		$message = html_entity_decode( $this->mails_to( 'new@example.com' )[0]['message'], ENT_QUOTES );
+		$url     = ( new Unsubscribe_Link() )->url( $this->members->find_by_email( 'new@example.com' ) );
+		$this->assertStringContainsString( "may also email you about future competitions from Cork's Camera Club", $message );
+		$this->assertStringContainsString( 'href="' . $url . '"', $message );
+		$this->assertStringNotContainsString( 'future competitions', $this->mails_to( 'out@example.com' )[0]['message'] );
 	}
 }
