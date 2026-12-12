@@ -196,7 +196,7 @@ Admins can upload or replace images for any member directly from the dashboard.
 - HTML results page automatically generated per competition.
   - Shows top 3 winners per grade with thumbnails and scores.
 - Archive page lists all past competitions with links to their results.
-- **Member page:** `[competition_my_entries]` - a member types their email address and is sent a link, valid for 7 days, to every image they've entered, with total score and position where results are published. While past competitions are on, the page has Show / Hide for all their images and for each one that could appear there, saved as each changes (through the `photo-comp/v1/member-visibility` REST route, authorised by the link's key) or with a Save button without JavaScript. The Upload link email's `{archive_info}` paragraph says whether their images show and links to this page; admins can show or hide all of a member's images on the Members screen.
+- **Member page:** `[competition_my_entries]` - a member types their email address and is sent a link, valid for 7 days and only on the site that sent it, to every image they've entered, with total score and position where results are published. While past competitions are on, the page has Show / Hide for all their images and for each one that could appear there, saved as each changes (through the `photo-comp/v1/member-visibility` REST route, authorised by the link's key) or with a Save button without JavaScript. The Upload link email's `{archive_info}` paragraph says whether their images show and links to this page; admins can show or hide all of a member's images on the Members screen.
 
 ---
 
