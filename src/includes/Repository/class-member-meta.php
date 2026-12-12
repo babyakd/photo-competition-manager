@@ -62,7 +62,8 @@ class Member_Meta {
 	 * @return int|bool The new meta ID, true when updated, false on failure or no change.
 	 */
 	public function update( int $member_id, string $key, $value ) {
-		return update_metadata( self::TYPE, $member_id, $key, $value );
+		// Core unslashes what it's given, which would strip the value's own backslashes.
+		return update_metadata( self::TYPE, $member_id, $key, wp_slash( $value ) );
 	}
 
 	/**

@@ -28,4 +28,31 @@ class Member_Meta_Test extends WP_UnitTestCase {
 		$this->assertSame( 'blue', get_metadata( 'photocomp_member', $member_id, 'colour', true ) );
 		$this->assertSame( 'large', $meta->get( $member_id, 'size' ) );
 	}
+
+	public function test_a_value_with_a_backslash_is_kept_as_given(): void {
+		$meta      = new Member_Meta();
+		$member_id = Member_Fixtures::insert_with_grade( 'Jane Doe', 'jane@example.com', 'beginner' );
+
+		$meta->update( $member_id, 'note', 'a\\b' );
+
+		$this->assertSame( 'a\\b', $meta->get( $member_id, 'note' ) );
+	}
+
+	/**
+	 * Every site on a network has its own members, so a request that switches
+	 * site must use that site's meta, and its own again afterwards.
+	 */
+	public function test_switching_site_switches_the_meta_table(): void {
+		global $wpdb;
+
+		$prefix       = $wpdb->prefix;
+		$wpdb->prefix = $prefix . '7_';
+		do_action( 'switch_blog', 7, 1, 'switch' );
+		$switched     = _get_meta_table( Member_Meta::TYPE );
+		$wpdb->prefix = $prefix;
+		do_action( 'switch_blog', 1, 7, 'restore' );
+
+		$this->assertSame( $prefix . '7_photocomp_membermeta', $switched );
+		$this->assertSame( $prefix . 'photocomp_membermeta', _get_meta_table( Member_Meta::TYPE ) );
+	}
 }

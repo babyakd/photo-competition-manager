@@ -219,6 +219,8 @@ Admins can upload or replace images for any member directly from the dashboard.
 ### Tables
 - `wp_photocomp_members`
   - id, name, email, grade, active, type_id (the member's one competition type, or null), created_at
+- `wp_photocomp_membermeta`
+  - meta_id, photocomp_member_id, meta_key, meta_value; per-member settings that aren't part of who the member is, read and written through WordPress's metadata API with the meta type `photocomp_member` (the `Member_Meta` class). Added by upgrade 17. A member's rows are deleted with the member.
 - `wp_photocomp_competition_types`
   - id, name, settings (categories and default settings), grade_names (display names by grade), created_at, updated_at
 - `wp_photocomp_member_types`
