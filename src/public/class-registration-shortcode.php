@@ -278,7 +278,7 @@ class Registration_Shortcode {
 	/**
 	 * Whether the page stops at an outcome. After a refusal or a dead link
 	 * it lists the competitions too, since the reason often says to
-	 * register again.
+	 * sign up again.
 	 *
 	 * @param array{status: string, message: string} $outcome Outcome.
 	 * @return bool

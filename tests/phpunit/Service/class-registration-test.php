@@ -235,6 +235,16 @@ class Registration_Test extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->entrants->member_ids( (int) $competition->id ) );
 	}
 
+	public function test_the_link_email_asks_them_to_finish_signing_up(): void {
+		$competition = $this->competition();
+
+		$this->register( $competition, 'new@example.com' );
+
+		$mail = $this->mails_to( 'new@example.com' )[0];
+		$this->assertStringEndsWith( ' Finish signing up for ' . $competition->title, $mail['subject'] );
+		$this->assertMatchesRegularExpression( '#<a [^>]*href="' . preg_quote( self::PAGE, '#' ) . '[^"]*"[^>]*>\s*Finish signing up\s*</a>#', $mail['message'] );
+	}
+
 	public function test_a_new_address_a_member_and_a_deactivated_member_get_the_same_response(): void {
 		$competition = $this->competition();
 		$this->member( 'member@example.com' );
