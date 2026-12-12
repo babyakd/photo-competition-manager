@@ -16,7 +16,13 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
   * The Voting link email has a new `{voting_links}` tag, with a button for each category. If you edited that email, its old `{voting_link}` is replaced by the new buttons when it's sent, but your saved wording isn't changed. Check it still reads well with more than one button
 * **Member page links**
   * A link to a member's page works only on the site that sent it, which matters when the plugin runs on several sites of a multisite network. Links sent before the update stop working; members can ask for a new one on the page
+* **Signing up**
+  * The registration page now asks only for an email address and gives the same answer whether or not it belongs to a member. The emailed link's page does the rest: a member checks their name, which they can correct, and sees their grade, which only an organiser can change; a new address gives a name and grade
+  * A blank name or a grade the competition doesn't use shows an error, and the link keeps working
+  * The registration link email now reads "Finish signing up for {competition_title}". If you saved your own copy of that email under **Competitions → Settings → Emails**, it keeps the old wording until you edit or reset it
+  * Registrations made before the update still work: their link's page fills in the name and grade they typed
 
+= 0.6.0 =
 * **Before you upgrade**
   * A member now has one type. The upgrade keeps one type for a member tagged with several: a club type if they have one, otherwise the oldest. Each type removed is logged. Check **Competitions → Members** afterwards if you tagged members with more than one type
 * **Entry fees and registration**
