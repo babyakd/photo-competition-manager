@@ -178,6 +178,23 @@ class Member_Page_Link_Test extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->request( 'ANN@example.com' ) );
 	}
 
+	public function test_a_link_sent_by_another_site_on_the_network_is_refused(): void {
+		$ann     = $this->member( 'ann@example.com' );
+		$link    = new Member_Page_Link();
+		$this_id = $GLOBALS['blog_id'];
+
+		// Another site on the network shares the salts and may hold a member with the same ID.
+		$GLOBALS['blog_id'] = $this_id + 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		try {
+			$key = $this->key_of( $link->url( $ann, self::PAGE ) );
+		} finally {
+			$GLOBALS['blog_id'] = $this_id; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+
+		$this->assertNull( $link->member( $key ) );
+		$this->assertSame( (int) $ann->id, (int) $link->member( $this->key_of( $link->url( $ann, self::PAGE ) ) )->id, 'this site\'s own link' );
+	}
+
 	public function test_a_link_for_a_deleted_member_is_refused(): void {
 		$ann  = $this->member( 'ann@example.com' );
 		$link = new Member_Page_Link();
