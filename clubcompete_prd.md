@@ -196,7 +196,8 @@ Admins can upload or replace images for any member directly from the dashboard.
 - HTML results page automatically generated per competition.
   - Shows top 3 winners per grade with thumbnails and scores.
 - Archive page lists all past competitions with links to their results.
-- **Member page:** `[competition_my_entries]` - a member types their email address and is sent a link, valid for 7 days and only on the site that sent it, to every image they've entered, with total score and position where results are published. While past competitions are on, the page has Show / Hide for all their images and for each one that could appear there, saved as each changes (through the `photo-comp/v1/member-visibility` REST route, authorised by the link's key) or with a Save button without JavaScript. The Upload link email's `{archive_info}` paragraph says whether their images show and links to this page; admins can show or hide all of a member's images on the Members screen.
+- **Member page:** `[competition_my_entries]` - a member types their email address and is sent a link, valid for 7 days and only on the site that sent it, to every image they've entered, with total score and position where results are published. While past competitions are on, the page has Show / Hide for all their images and for each one that could appear there, saved as each changes (through the `photo-comp/v1/member-visibility` REST route, authorised by the link's key) or with a Save button without JavaScript. The Upload link email's `{archive_info}` paragraph says whether their images show and links to this page; admins can show or hide all of a member's images on the Members screen. The page also has On / Off for emails about future competitions, saved the same way through `photo-comp/v1/member-announcements`.
+- **Stopping announcements:** announcements, emails about competitions that haven't opened yet, are the only emails a member can stop. Each member has an unsubscribe link (`/?photo_comp_unsubscribe=<key>`) that needs no login or page set up by the club. Its key is signed with the site's salts, never expires, and stops working if the salts change. Opening it changes nothing; its button, or a mail app's one-click unsubscribe POST (RFC 8058), stops announcements. The Members screen marks and filters members who stopped them, and the edit form can turn them back on when the member asks. The choice is in the member's data export. Sending announcements isn't built yet.
 
 ---
 
@@ -210,7 +211,7 @@ Admins can upload or replace images for any member directly from the dashboard.
 | **Responsiveness** | Upload and voting pages optimized for mobile. |
 | **Accessibility** | Compliant with WCAG 2.1 AA where feasible. |
 | **Localization** | Strings translatable via `.pot` file. |
-| **Data Privacy** | Store only name, email and grade for members; no external data sharing. WordPress's Export and Erase Personal Data tools cover members, and the plugin suggests privacy-policy text in the Policy Guide. |
+| **Data Privacy** | Store only name, email, grade and their email and display choices for members; no external data sharing. WordPress's Export and Erase Personal Data tools cover members, and the plugin suggests privacy-policy text in the Policy Guide. |
 
 ---
 
@@ -220,7 +221,7 @@ Admins can upload or replace images for any member directly from the dashboard.
 - `wp_photocomp_members`
   - id, name, email, grade, active, type_id (the member's one competition type, or null), created_at
 - `wp_photocomp_membermeta`
-  - meta_id, photocomp_member_id, meta_key, meta_value; per-member settings that aren't part of who the member is, read and written through WordPress's metadata API with the meta type `photocomp_member` (the `Member_Meta` class). Added by upgrade 17. A member's rows are deleted with the member.
+  - meta_id, photocomp_member_id, meta_key, meta_value; per-member settings that aren't part of who the member is, read and written through WordPress's metadata API with the meta type `photocomp_member` (the `Member_Meta` class). Added by upgrade 17. A member's rows are deleted with the member. Keys: `announcements_stopped` (`1` while the member has stopped all announcements; a narrower choice, or an email format, would be a key of its own).
 - `wp_photocomp_competition_types`
   - id, name, settings (categories and default settings), grade_names (display names by grade), created_at, updated_at
 - `wp_photocomp_member_types`
