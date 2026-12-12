@@ -232,7 +232,7 @@ class Registration_Shortcode {
 		/* translators: %s: Competition title */
 		$button = $member ? sprintf( __( 'Sign me up for %s', 'photo-competition-manager' ), $title ) : __( 'Sign up', 'photo-competition-manager' );
 		?>
-		<form method="post" class="photo-comp-registration-confirm">
+		<form method="post" class="photo-comp-form photo-comp-registration-confirm">
 			<?php wp_nonce_field( self::CONFIRM, 'photo_comp_registration_nonce' ); ?>
 			<p>
 				<?php
@@ -346,11 +346,11 @@ class Registration_Shortcode {
 						?>
 					</p>
 				<?php endif; ?>
-				<form method="post" class="photo-comp-registration-form">
+				<form method="post" class="photo-comp-form photo-comp-registration-form">
 					<?php $this->form->nonce_field(); ?>
 					<input type="hidden" name="competition_id" value="<?php echo esc_attr( (string) $id ); ?>" />
 					<?php if ( $interclub ) : ?>
-						<p class="photo-comp-registration-club-email"><?php esc_html_e( "Use an address only the club uses. An address you already use to enter competitions yourself can't also be your club's.", 'photo-competition-manager' ); ?></p>
+						<p class="notice photo-comp-registration-club-email"><?php esc_html_e( "Use an address only the club uses. An address you already use to enter competitions yourself can't also be your club's.", 'photo-competition-manager' ); ?></p>
 					<?php endif; ?>
 					<p>
 						<label for="photo-comp-registration-email-<?php echo esc_attr( (string) $id ); ?>"><?php echo $interclub ? esc_html__( "Club's email address", 'photo-competition-manager' ) : esc_html__( 'Your email address', 'photo-competition-manager' ); ?></label>

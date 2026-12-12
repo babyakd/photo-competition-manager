@@ -216,7 +216,7 @@ class Member_Page_Shortcode {
 	 */
 	private function render_form(): void {
 		?>
-		<form method="post" class="photo-comp-member-link-form">
+		<form method="post" class="photo-comp-form photo-comp-member-link-form">
 			<?php $this->link_form()->nonce_field(); ?>
 			<p><?php esc_html_e( "Enter the email address you're registered with and we'll send you a link to every image you've entered.", 'photo-competition-manager' ); ?></p>
 			<p>

@@ -629,7 +629,7 @@ class Voting_Shortcode {
 				<div class="token-request-section">
 					<p><?php esc_html_e( 'To vote, please enter your registered email address. We will send you a secure voting link for each category open for voting.', 'photo-competition-manager' ); ?></p>
 
-					<form method="post" class="voting-token-request-form">
+					<form method="post" class="photo-comp-form voting-token-request-form">
 						<?php $this->link_form()->nonce_field(); ?>
 
 						<p>
