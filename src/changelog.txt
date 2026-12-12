@@ -5,7 +5,7 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
 = 0.7.0 (unreleased) =
 * **Before you upgrade**
   * The plugin now requires PHP 8.0 or later. Sites on PHP 7.4 aren't offered the update
-  * The update runs one database upgrade (version 17), which adds an empty table for settings kept for each member. It doesn't change any existing data
+  * The update runs two database upgrades (versions 17 and 18). They add an empty table for settings kept for each member, and a column to the registrations waiting to be finished. They don't change any existing data
 * **Voting in several categories at once**
   * New setting, **Let several categories take votes at once**, on the competition type form and a competition's Settings tab. It's off by default, so existing competitions work as before. It can't change once a category's voting has started
   * With it on, every category in the competition can take votes at the same time. Members vote from home, so there's no preview or slideshow before or during voting
@@ -29,6 +29,9 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
 * **Emails about future competitions**
   * Members can turn emails about competitions that haven't opened yet on or off on their member page. The plugin doesn't send these emails yet, and the choice doesn't affect any other email, such as upload links, voting links and results
   * The Members screen calls these newsletter emails. It marks members who unsubscribed and has a filter for them. If a member asks you to unsubscribe or resubscribe them, use **Subscribe to newsletter emails** on their edit form
+  * The registration page says the club may email people about future competitions, with an unticked box to opt out. The choice counts once they finish signing up, and leaving the box unticked never turns the emails back on for a member who stopped them
+  * The Registration confirmed email has a new `{announcement_info}` tag, with the same notice and the member's own link to stop these emails. If you saved your own copy of that email, add the tag to it
+  * The Members screen reminds you to tell people you add by hand that they may get these emails
   * The choice is in the member's data export, and the suggested privacy policy text mentions it
 
 = 0.6.0 =
