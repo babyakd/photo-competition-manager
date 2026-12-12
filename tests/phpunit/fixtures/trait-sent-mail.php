@@ -26,6 +26,8 @@ trait Sent_Mail {
 	 */
 	private function catch_mail(): void {
 		$this->sent_mail = array();
+		// After fail_mail(), mail sends again.
+		remove_filter( 'pre_wp_mail', '__return_false' );
 		add_filter( 'pre_wp_mail', array( $this, 'record_sent_mail' ), 10, 2 );
 	}
 

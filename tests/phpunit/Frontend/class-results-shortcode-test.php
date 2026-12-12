@@ -86,7 +86,7 @@ class Results_Shortcode_Test extends WP_UnitTestCase {
 			)
 		);
 
-		$this->entry_id = (int) ( new Images_Repository() )->create(
+		$this->entry_id = ( new Images_Repository() )->create(
 			array(
 				'competition_id' => $this->competition_id,
 				'member_id'      => $member_id,
@@ -94,6 +94,7 @@ class Results_Shortcode_Test extends WP_UnitTestCase {
 				'filename'       => 'ann-example-colour.jpg',
 			)
 		);
+		$this->assertIsInt( $this->entry_id, 'The entry was not created.' );
 	}
 
 	/**

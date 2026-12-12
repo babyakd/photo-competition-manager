@@ -551,7 +551,7 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 	public function test_voting_grid_has_no_member_slug_in_markup(): void {
 		$this->set_permalink_structure( '/%postname%/' );
 		$member   = $this->make_member( 'jane@example.com', true, 'Jane Murphy' );
-		$entry_id = (int) ( new Images_Repository() )->create(
+		$entry_id = ( new Images_Repository() )->create(
 			array(
 				'competition_id' => (int) $this->competition->id,
 				'member_id'      => $member,
@@ -559,6 +559,7 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 				'filename'       => 'jane-murphy-colour.jpg',
 			)
 		);
+		$this->assertIsInt( $entry_id, 'The entry was not created.' );
 		$this->write_entry_files( $entry_id );
 		$_GET['token'] = $this->issue_token( $member );
 

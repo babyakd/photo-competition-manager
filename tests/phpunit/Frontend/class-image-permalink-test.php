@@ -50,7 +50,7 @@ class Image_Permalink_Test extends WP_UnitTestCase {
 			)
 		);
 
-		$this->entry_id = (int) ( new Images_Repository() )->create(
+		$this->entry_id = ( new Images_Repository() )->create(
 			array(
 				'competition_id' => $this->competition_id,
 				'member_id'      => 1,
@@ -58,6 +58,7 @@ class Image_Permalink_Test extends WP_UnitTestCase {
 				'filename'       => 'jane-murphy-colour.jpg',
 			)
 		);
+		$this->assertIsInt( $this->entry_id, 'The entry was not created.' );
 
 		$this->write_entry_files( $this->entry_id );
 	}

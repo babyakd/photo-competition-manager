@@ -8,6 +8,7 @@
 namespace PhotoCompetitionManager\Tests;
 
 use PhotoCompetitionManager\Repository\Images_Repository;
+use PHPUnit\Framework\Assert;
 
 /**
  * Insert entries with votes, for tests about results.
@@ -40,7 +41,7 @@ class Entry_Fixtures {
 	 * @return int Image ID.
 	 */
 	public static function insert_entry( int $competition_id, string $category, int $member_id, array $scores ): int {
-		$image_id = (int) ( new Images_Repository() )->create(
+		$image_id = ( new Images_Repository() )->create(
 			array(
 				'competition_id' => $competition_id,
 				'member_id'      => $member_id,
@@ -48,6 +49,7 @@ class Entry_Fixtures {
 				'filename'       => 'entry-' . $member_id . '.jpg',
 			)
 		);
+		Assert::assertIsInt( $image_id, 'The entry was not created.' );
 
 		foreach ( $scores as $score ) {
 			Vote_Fixtures::cast( $competition_id, $category, array( $image_id => $score ) );
