@@ -304,8 +304,13 @@ class Registration {
 	 * The registration a key belongs to, if it's waiting and hasn't expired
 	 * and its competition still exists.
 	 *
+	 * @since 0.7.0 Attaches the member the address belongs to, if any, in `member`.
+	 *
 	 * @param string $key Key from the link.
-	 * @return object|null Registration row, with its competition row in `competition`, or null.
+	 * @return object|null Registration row, with its competition row in
+	 *                     `competition` and its member row or null in
+	 *                     `member`, or null. Only for the page the emailed
+	 *                     link opens: the form must not say who is a member.
 	 */
 	public function pending( string $key ): ?object {
 		if ( ! preg_match( '/^[a-f0-9]{64}$/D', $key ) ) {
@@ -319,23 +324,9 @@ class Registration {
 		}
 
 		$registration->competition = $competition;
+		$registration->member      = $this->members->find_by_email( (string) $registration->email );
 
 		return $registration;
-	}
-
-	/**
-	 * The member a registration's address belongs to, if any. Only for the
-	 * page the emailed link opens: the form must not say who is a member.
-	 *
-	 * @since 0.7.0
-	 *
-	 * @param object $registration Registration row from pending().
-	 * @return object|null Member row, or null for a new address.
-	 */
-	public function member( object $registration ): ?object {
-		$member = $this->members->find_by_email( (string) $registration->email );
-
-		return $member ? $member : null;
 	}
 
 	/**
@@ -359,36 +350,29 @@ class Registration {
 	public function confirm( string $key, string $name, string $grade ): array {
 		$registration = $this->pending( $key );
 		$used_key     = 'photo_comp_registration_used_' . hash( 'sha256', $key );
+		if ( ! $registration ) {
+			return $this->used_or_invalid( $used_key );
+		}
 
 		// A refusal leaves the link working, so it can be used once an admin fixes the reason.
-		$blocked = $registration ? $this->wont_enter( $registration ) : null;
+		$blocked = $this->wont_enter( $registration );
 		if ( null !== $blocked ) {
 			return $blocked;
 		}
 
-		$member = $registration ? $this->member( $registration ) : null;
-		$name   = mb_substr( sanitize_text_field( $name ), 0, 191 );
-		if ( $registration ) {
-			if ( '' === $name ) {
-				return self::outcome( 'invalid_input', __( 'Enter a name.', 'photo-competition-manager' ) );
-			}
+		$member = $registration->member;
+		$name   = Members_Repository::clean_name( $name );
+		if ( '' === $name ) {
+			return self::outcome( 'invalid_input', __( 'Enter a name.', 'photo-competition-manager' ) );
+		}
 
-			if ( ! $member && ! isset( $this->grade_choices( $registration->competition )[ $grade ] ) ) {
-				return self::outcome( 'invalid_input', __( 'Choose a grade.', 'photo-competition-manager' ) );
-			}
+		if ( ! $member && ! isset( $this->grade_choices( $registration->competition )[ $grade ] ) ) {
+			return self::outcome( 'invalid_input', __( 'Choose a grade.', 'photo-competition-manager' ) );
 		}
 
 		// Deleted before entering them, so a second request with the same link finds nothing.
-		if ( ! $registration || ! $this->registrations->delete( (int) $registration->id ) ) {
-			// A double-click sends the link twice, and the second answer is
-			// the one shown: while the first is entering them, or once it has
-			// and they're still entered, it gets the same answer.
-			$used = get_transient( $used_key );
-			if ( is_array( $used ) && ( ! $used['member_id'] || $this->entrants->has( $used['competition_id'], $used['member_id'] ) ) ) {
-				return $used['outcome'];
-			}
-
-			return self::outcome( 'invalid', __( 'This link has expired or has already been used. Sign up again to get a new one.', 'photo-competition-manager' ) );
+		if ( ! $this->registrations->delete( (int) $registration->id ) ) {
+			return $this->used_or_invalid( $used_key );
 		}
 
 		$competition = $registration->competition;
@@ -422,7 +406,7 @@ class Registration {
 	public function wont_enter( object $registration ): ?array {
 		$competition = $registration->competition;
 		$title       = $this->labels->title_for_everyone( $competition );
-		$member      = $this->member( $registration );
+		$member      = $registration->member;
 
 		// First, so an entrant an admin has since moved to another type isn't told they can't register.
 		if ( $member && $this->entrants->has( (int) $competition->id, (int) $member->id ) ) {
@@ -433,6 +417,24 @@ class Registration {
 		$refusal = $this->refusal( $competition, $title, $registration, $member );
 
 		return null === $refusal ? null : self::outcome( 'refused', $refusal );
+	}
+
+	/**
+	 * The answer for a link that is no longer waiting. A double-click sends
+	 * the link twice, and the second answer is the one shown: while the
+	 * first is entering them, or once it has and they're still entered, it
+	 * gets the same answer.
+	 *
+	 * @param string $used_key Transient key remember_use() kept the answer under.
+	 * @return array{status: string, message: string}
+	 */
+	private function used_or_invalid( string $used_key ): array {
+		$used = get_transient( $used_key );
+		if ( is_array( $used ) && ( ! $used['member_id'] || $this->entrants->has( $used['competition_id'], $used['member_id'] ) ) ) {
+			return $used['outcome'];
+		}
+
+		return self::outcome( 'invalid', __( 'This link has expired or has already been used. Sign up again to get a new one.', 'photo-competition-manager' ) );
 	}
 
 	/**
@@ -530,7 +532,10 @@ class Registration {
 			return $updated;
 		}
 
-		return $this->members->find( (int) $member->id );
+		$renamed       = clone $member;
+		$renamed->name = $name;
+
+		return $renamed;
 	}
 
 	/**

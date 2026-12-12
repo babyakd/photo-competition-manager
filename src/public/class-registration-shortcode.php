@@ -9,6 +9,7 @@ namespace PhotoCompetitionManager\Frontend;
 
 defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 
+use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Service\Competition_Entry;
 use PhotoCompetitionManager\Service\Competition_Labels;
 use PhotoCompetitionManager\Service\Registration;
@@ -220,13 +221,15 @@ class Registration_Shortcode {
 	 */
 	private function render_finish_form( object $registration, ?array $posted ): void {
 		$competition = $registration->competition;
-		$member      = $this->registration()->member( $registration );
+		$member      = $registration->member;
 		$labels      = new Competition_Labels();
 		$title       = $labels->title_for_everyone( $competition );
 		$interclub   = Competition_Settings::is_interclub( $competition );
 		// A registration made before the email was asked for first holds a name and grade.
 		$name  = null !== $posted ? $posted['name'] : ( $member ? (string) $member->name : (string) $registration->name );
 		$grade = null !== $posted ? $posted['grade'] : (string) $registration->grade;
+		/* translators: %s: Competition title */
+		$button = $member ? sprintf( __( 'Sign me up for %s', 'photo-competition-manager' ), $title ) : __( 'Sign up', 'photo-competition-manager' );
 		?>
 		<form method="post" class="photo-comp-registration-confirm">
 			<?php wp_nonce_field( self::CONFIRM, 'photo_comp_registration_nonce' ); ?>
@@ -238,7 +241,7 @@ class Registration_Shortcode {
 			</p>
 			<p>
 				<label for="photo-comp-registration-name"><?php echo $interclub ? esc_html__( "Club's name", 'photo-competition-manager' ) : esc_html__( 'Your name', 'photo-competition-manager' ); ?></label>
-				<input type="text" id="photo-comp-registration-name" name="registration_name" maxlength="191" value="<?php echo esc_attr( $name ); ?>" required />
+				<input type="text" id="photo-comp-registration-name" name="registration_name" maxlength="<?php echo esc_attr( (string) Members_Repository::NAME_MAX_LENGTH ); ?>" value="<?php echo esc_attr( $name ); ?>" required />
 			</p>
 			<?php if ( $member ) : ?>
 				<p class="photo-comp-registration-grade">
@@ -248,14 +251,6 @@ class Registration_Shortcode {
 					?>
 					<br />
 					<?php esc_html_e( 'If your grade is wrong, ask the competition organiser to change it.', 'photo-competition-manager' ); ?>
-				</p>
-				<p>
-					<button type="submit" name="<?php echo esc_attr( self::CONFIRM ); ?>" value="1" class="button">
-						<?php
-						/* translators: %s: Competition title */
-						echo esc_html( sprintf( __( 'Sign me up for %s', 'photo-competition-manager' ), $title ) );
-						?>
-					</button>
 				</p>
 			<?php else : ?>
 				<p>
@@ -267,10 +262,10 @@ class Registration_Shortcode {
 						<?php endforeach; ?>
 					</select>
 				</p>
-				<p>
-					<button type="submit" name="<?php echo esc_attr( self::CONFIRM ); ?>" value="1" class="button"><?php esc_html_e( 'Sign up', 'photo-competition-manager' ); ?></button>
-				</p>
 			<?php endif; ?>
+			<p>
+				<button type="submit" name="<?php echo esc_attr( self::CONFIRM ); ?>" value="1" class="button"><?php echo esc_html( $button ); ?></button>
+			</p>
 		</form>
 		<?php
 	}
