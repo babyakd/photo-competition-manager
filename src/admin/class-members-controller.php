@@ -359,16 +359,21 @@ class Members_Controller {
 				$this->members->set_images_public( $member_id, isset( $_POST['member_images_public'] ) );
 			}
 			// The form only offers this for a member who stopped them, and never to stop them: that's the member's choice.
-			if ( isset( $_POST['member_announcements_on'] ) ) {
-				( new Announcements() )->set( $this->members->find( $member_id ), true );
+			if ( isset( $_POST['member_announcements_on'] ) && ! ( new Announcements() )->set( $this->members->find( $member_id ), true ) ) {
+				add_settings_error(
+					'photo_competition_members',
+					'announcements_not_saved',
+					__( "The member's emails about future competitions couldn't be turned back on. Their other details were saved. Please try again.", 'photo-competition-manager' ),
+					'error'
+				);
+			} else {
+				add_settings_error(
+					'photo_competition_members',
+					'member_updated',
+					__( 'Member updated successfully.', 'photo-competition-manager' ),
+					'updated'
+				);
 			}
-
-			add_settings_error(
-				'photo_competition_members',
-				'member_updated',
-				__( 'Member updated successfully.', 'photo-competition-manager' ),
-				'updated'
-			);
 
 			$this->redirect_with_settings_errors( $this->members_url() );
 		}

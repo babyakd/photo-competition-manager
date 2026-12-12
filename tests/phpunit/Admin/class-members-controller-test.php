@@ -364,6 +364,16 @@ class Members_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertTrue( $announcements->may_send( $member ) );
 	}
 
+	public function test_the_admin_is_told_when_announcements_couldnt_be_turned_back_on(): void {
+		$id = $this->create_member( array( 'name' => 'Ada' ) );
+		( new Announcements() )->set( $this->members->find( $id ), false );
+		add_filter( 'update_photocomp_member_metadata', '__return_false' );
+
+		$this->save_edit_form( $id, array( 'member_announcements_on' => '1' ) );
+
+		$this->assertSame( array( 'error' ), wp_list_pluck( get_settings_errors( 'photo_competition_members' ), 'type' ) );
+	}
+
 	/**
 	 * Editing a member to a grade not in the club's list surfaces invalid_grade
 	 * and saves nothing.

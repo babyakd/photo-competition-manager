@@ -134,4 +134,27 @@ class Unsubscribe_Page_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Please try again', $page );
 		$this->assertNotEmpty( $this->form_fields( $page ) );
 	}
+
+	public function test_the_link_in_an_email_reaches_the_page(): void {
+		$this->go_to( ( new Unsubscribe_Link() )->url( $this->members['Ann'] ) );
+		$_POST = array( 'List-Unsubscribe' => 'One-Click' );
+		$stop  = static function (): void {
+			throw new \RuntimeException( 'stopped' );
+		};
+		// Serving the page ends the request, so stop once it has saved and starts to render. If it isn't served, stop before WordPress redirects.
+		add_filter( 'pre_option_blogname', $stop );
+		add_action( 'template_redirect', $stop, 1 );
+		// PHPUnit's own output has already sent the headers.
+		set_error_handler( '__return_true', E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting,WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_set_error_handler
+
+		try {
+			do_action( 'template_redirect' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'stopped', $e->getMessage() );
+		} finally {
+			restore_error_handler();
+		}
+
+		$this->assertFalse( $this->may_send( 'Ann' ) );
+	}
 }

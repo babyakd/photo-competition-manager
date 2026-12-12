@@ -39,7 +39,8 @@ class Member_Page_Shortcode {
 	const SHORTCODE = 'competition_my_entries';
 
 	/**
-	 * Query arg the no-JavaScript save redirects with: 'saved' or 'failed'.
+	 * Query arg the no-JavaScript save redirects with: 'emails' or 'images',
+	 * for the form that was saved, or 'failed'.
 	 */
 	const SAVED_ARG = 'choices';
 
@@ -97,9 +98,10 @@ class Member_Page_Shortcode {
 		$saved = $announcements
 			? ( new Announcements() )->set( $member, 'on' === $_POST['announcements'] )
 			: $this->save_visibility( $member );
+		$form  = $announcements ? 'emails' : 'images';
 		$args  = array(
 			Member_Page_Link::QUERY_ARG => $key,
-			self::SAVED_ARG             => $saved ? 'saved' : 'failed',
+			self::SAVED_ARG             => $saved ? $form : 'failed',
 		);
 		if ( isset( $_GET['sort'] ) ) {
 			$args['sort'] = sanitize_key( wp_unslash( $_GET['sort'] ) );
@@ -146,8 +148,11 @@ class Member_Page_Shortcode {
 		if ( $member ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Which message to show, after handle_visibility() saved.
 			$saved = isset( $_GET[ self::SAVED_ARG ] ) && is_string( $_GET[ self::SAVED_ARG ] ) ? sanitize_key( $_GET[ self::SAVED_ARG ] ) : '';
-			if ( 'saved' === $saved ) {
-				$message = '<p class="success">' . esc_html__( 'Your choices are saved.', 'photo-competition-manager' ) . '</p>';
+			// Saving one form drops an unsaved choice in the other, so say which was saved.
+			if ( 'emails' === $saved ) {
+				$message = '<p class="success">' . esc_html__( 'Your choice about emails is saved.', 'photo-competition-manager' ) . '</p>';
+			} elseif ( 'images' === $saved ) {
+				$message = '<p class="success">' . esc_html__( 'Your choices about past competitions are saved.', 'photo-competition-manager' ) . '</p>';
 			} elseif ( 'failed' === $saved ) {
 				$message = '<p class="error">' . esc_html__( "Some of your choices couldn't be saved. Check them below and try again.", 'photo-competition-manager' ) . '</p>';
 			}

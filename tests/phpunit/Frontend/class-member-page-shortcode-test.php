@@ -393,4 +393,22 @@ class Member_Page_Shortcode_Test extends WP_UnitTestCase {
 			$this->assertStringContainsString( '<p class="success">', $html );
 		}
 	}
+
+	public function test_saving_one_form_doesnt_say_the_choice_in_the_other_is_saved(): void {
+		$this->ann_entry();
+		\PhotoCompetitionManager\Service\Public_Results::save( \PhotoCompetitionManager\Service\Public_Results::WITH_ARCHIVE );
+		Competition_Archive::save_settings( false );
+		$message = function ( array $choices ): string {
+			$this->assertSame( 1, preg_match( '/<p class="success">(.*?)<\/p>/', $this->follow( $this->save_form( $choices ) ), $found ) );
+			return $found[1];
+		};
+
+		$images = $message( array( 'photo_comp_visibility' => '1', 'visibility_all' => 'hide' ) );
+		$emails = $message( array( 'announcements' => 'off' ) );
+
+		$this->assertStringContainsString( 'past competitions', $images );
+		$this->assertStringNotContainsString( 'emails', $images );
+		$this->assertStringContainsString( 'emails', $emails );
+		$this->assertStringNotContainsString( 'past competitions', $emails );
+	}
 }
