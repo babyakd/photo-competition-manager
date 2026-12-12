@@ -27,12 +27,16 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
 * **Public forms**
   * The sign-up forms and the forms that ask for an upload link, voting links or a member page link now match the image upload form: labels above wide fields, and a clear blue button. Each competition on the registration page has its own box. If you styled these forms with your own CSS, check they still look right
 * **Emails about future competitions**
-  * Members can turn emails about competitions that haven't opened yet on or off on their member page. The plugin doesn't send these emails yet, and the choice doesn't affect any other email, such as upload links, voting links and results
+  * New page, **Competitions → Send newsletter**, emails members about a competition before it opens: its dates, the entry fee and a button to the registration page or the upload page. It goes to active members of the competition's type who haven't unsubscribed and aren't entrants already. The page shows how many members that is and a preview, and nothing is sent until you press Send. Sending the same one again needs a box ticked
+  * The wording is under **Newsletter** on the Email Templates screen. Every newsletter has the member's own link to stop these emails; if you delete it from the wording, it's added at the end
+  * Members can also turn these emails on or off on their member page. The choice doesn't affect any other email, such as upload links, voting links and results
   * The Members screen calls these newsletter emails. It marks members who unsubscribed and has a filter for them. If a member asks you to unsubscribe or resubscribe them, use **Subscribe to newsletter emails** on their edit form
   * The registration page says the club may email people about future competitions, with an unticked box to opt out. The choice counts once they finish signing up, and leaving the box unticked never turns the emails back on for a member who stopped them
   * The Registration confirmed email has a new `{announcement_info}` tag, with the same notice and the member's own link to stop these emails. If you saved your own copy of that email, add the tag to it
   * The Members screen reminds you to tell people you add by hand that they may get these emails
   * The choice is in the member's data export, and the suggested privacy policy text mentions it
+* **Fixes**
+  * A link tag added with the link button in the email editor, such as `{upload_link}`, no longer gives a broken link starting with `http://http://`
 
 = 0.6.0 =
 * **Before you upgrade**
