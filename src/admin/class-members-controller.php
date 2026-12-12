@@ -692,13 +692,15 @@ class Members_Controller {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading filter input for list table.
 		$only_stopped = isset( $_GET['announcements'] ) && 'stopped' === $_GET['announcements'];
 
-		$all_members = $this->members->all( 10000, false );
-		$stopped_ids = ( new Announcements() )->stopped_among( $all_members );
+		// The edit form doesn't show the list.
+		$all_members   = 'edit' === $member_action ? array() : $this->members->all( 10000, false );
+		$announcements = new Announcements();
+		$announcements->prime( $all_members );
 
 		// Apply filters.
 		$members = array_filter(
 			$all_members,
-			function ( $member ) use ( $search, $status_filter, $grade_filter, $type_filter, $only_stopped, $stopped_ids ) {
+			function ( $member ) use ( $search, $status_filter, $grade_filter, $type_filter, $only_stopped, $announcements ) {
 				// Search filter (name or email).
 				if ( ! empty( $search ) ) {
 					$search_lower = strtolower( $search );
@@ -733,7 +735,7 @@ class Members_Controller {
 				}
 
 				// Announcements filter.
-				if ( $only_stopped && ! in_array( (int) $member->id, $stopped_ids, true ) ) {
+				if ( $only_stopped && ! $announcements->stopped( $member ) ) {
 					return false;
 				}
 
@@ -773,7 +775,7 @@ class Members_Controller {
 				echo $this->render_template( 'admin/members/empty-state.php', array( 'has_filters' => $has_filters ) );
 			} else {
 				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted pre-escaped partial HTML.
-				echo $this->render_members_table( $members, $all_members, $active_competition, $grade_options, $type_options, $stopped_ids );
+				echo $this->render_members_table( $members, $all_members, $active_competition, $grade_options, $type_options );
 			}
 
 			// Show create and import forms after the list.
@@ -899,10 +901,9 @@ class Members_Controller {
 	 * @param  object|null          $active_competition Active competition, if any.
 	 * @param  array<string,string> $grade_options      Grade slug => label options.
 	 * @param  array<int,string>    $type_options       Type ID => name; empty unless the club has several types.
-	 * @param  int[]                $stopped_ids        IDs of the members who stopped announcements.
 	 * @return string
 	 */
-	private function render_members_table( array $members, array $all_members, ?object $active_competition, array $grade_options, array $type_options, array $stopped_ids ): string {
+	private function render_members_table( array $members, array $all_members, ?object $active_competition, array $grade_options, array $type_options ): string {
 		$total_count    = count( $all_members );
 		$filtered_count = count( $members );
 
@@ -915,7 +916,8 @@ class Members_Controller {
 		$open            = $current ? $this->workflow->categories_accepting_votes( $current ) : array();
 		$voting_link_ids = $open ? array_flip( wp_list_pluck( ( new Voting_Link_Service( $this->competitions, $this->members ) )->members_to_send( $current, $open ), 'id' ) ) : array();
 
-		$rows = array();
+		$announcements = new Announcements();
+		$rows          = array();
 
 		foreach ( $members as $member ) {
 			$voting_link_url = '';
@@ -994,7 +996,7 @@ class Members_Controller {
 				'upload_url'      => $upload_url,
 				'voting_link_url' => $voting_link_url,
 				'type_label'      => $type_options[ (int) $member->type_id ] ?? '',
-				'stopped'         => in_array( (int) $member->id, $stopped_ids, true ),
+				'stopped'         => $announcements->stopped( $member ),
 			);
 		}
 

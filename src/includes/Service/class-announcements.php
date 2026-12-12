@@ -68,17 +68,15 @@ class Announcements {
 	}
 
 	/**
-	 * Which of some members have stopped announcements, in one query.
+	 * Load many members' choices in one query, so stopped() needs none for them.
 	 *
 	 * @since 0.7.0
 	 *
 	 * @param array<int, object> $members Member rows.
-	 * @return int[] Their IDs.
+	 * @return void
 	 */
-	public function stopped_among( array $members ): array {
+	public function prime( array $members ): void {
 		$this->meta->prime( array_map( 'intval', wp_list_pluck( $members, 'id' ) ) );
-
-		return array_map( 'intval', array_values( wp_list_pluck( array_filter( $members, array( $this, 'stopped' ) ), 'id' ) ) );
 	}
 
 	/**

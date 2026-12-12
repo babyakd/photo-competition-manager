@@ -83,7 +83,7 @@ class Member_Page_Shortcode {
 		// phpcs:disable WordPress.Security.NonceVerification -- The member's key in the URL authenticates; there's no login session to forge.
 		$post          = get_post();
 		$visibility    = isset( $_POST['photo_comp_visibility'] ) && Competition_Archive::settings()['enabled'];
-		$announcements = isset( $_POST['photo_comp_announcements'], $_POST['announcements'] );
+		$announcements = isset( $_POST['announcements'] );
 		if ( ( ! $visibility && ! $announcements ) || ! $post || ! has_shortcode( $post->post_content, self::SHORTCODE ) ) {
 			return;
 		}
@@ -165,7 +165,7 @@ class Member_Page_Shortcode {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Sort order only.
 			$sort     = isset( $_GET['sort'] ) && Member_Entries::SORT_POSITION === $_GET['sort'] ? Member_Entries::SORT_POSITION : Member_Entries::SORT_DATE;
 			$base_url = add_query_arg( Member_Page_Link::QUERY_ARG, $key, $page_url );
-			$this->render_announcements( ! ( new Announcements() )->stopped( $member ), add_query_arg( 'sort', $sort, $base_url ), $key );
+			$this->render_announcements( ! ( new Announcements() )->stopped( $member ), $sort, $base_url, $key );
 			$this->render_entries( ( new Member_Entries() )->for_member( $member, $sort ), $sort, $base_url, $shown, $key );
 		} else {
 			$this->render_form();
@@ -246,32 +246,35 @@ class Member_Page_Shortcode {
 	/**
 	 * Open a form whose choices member-visibility.js saves as they change.
 	 *
-	 * @param string $action   Where it posts without JavaScript.
+	 * Without JavaScript it posts to this page, in the order it's showing.
+	 *
 	 * @param string $endpoint REST route that saves one choice.
+	 * @param string $sort     Current sort.
+	 * @param string $base_url This page with the member's key.
 	 * @param string $key      The member's key.
 	 * @return void
 	 */
-	private function open_choices_form( string $action, string $endpoint, string $key ): void {
+	private function open_choices_form( string $endpoint, string $sort, string $base_url, string $key ): void {
 		wp_enqueue_script( 'photo-comp-member-visibility', PHOTO_COMPETITION_MANAGER_URL . 'assets/js/member-visibility.js', array(), PHOTO_COMPETITION_MANAGER_VERSION, true );
 		?>
-		<form method="post" action="<?php echo esc_url( $action ); ?>" class="photo-comp-visibility-form" data-endpoint="<?php echo esc_url( $endpoint ); ?>" data-key="<?php echo esc_attr( $key ); ?>" data-saved="<?php esc_attr_e( 'Saved', 'photo-competition-manager' ); ?>" data-failed="<?php esc_attr_e( 'Not saved yet. Press Save below.', 'photo-competition-manager' ); ?>" data-expired="<?php esc_attr_e( 'This link has expired. Reload the page to get a new one.', 'photo-competition-manager' ); ?>">
+		<form method="post" action="<?php echo esc_url( add_query_arg( 'sort', $sort, $base_url ) ); ?>" class="photo-comp-visibility-form" data-endpoint="<?php echo esc_url( $endpoint ); ?>" data-key="<?php echo esc_attr( $key ); ?>" data-saved="<?php esc_attr_e( 'Saved', 'photo-competition-manager' ); ?>" data-failed="<?php esc_attr_e( 'Not saved yet. Press Save below.', 'photo-competition-manager' ); ?>" data-expired="<?php esc_attr_e( 'This link has expired. Reload the page to get a new one.', 'photo-competition-manager' ); ?>">
 		<?php
 	}
 
 	/**
 	 * The choice to get announcements.
 	 *
-	 * @param bool   $on     Whether the member gets them.
-	 * @param string $action Where the form posts without JavaScript.
-	 * @param string $key    The member's key.
+	 * @param bool   $on       Whether the member gets them.
+	 * @param string $sort     Current sort.
+	 * @param string $base_url This page with the member's key.
+	 * @param string $key      The member's key.
 	 * @return void
 	 */
-	private function render_announcements( bool $on, string $action, string $key ): void {
+	private function render_announcements( bool $on, string $sort, string $base_url, string $key ): void {
 		$label = __( 'Emails about future competitions', 'photo-competition-manager' );
 
-		$this->open_choices_form( $action, Member_Announcements_API::url(), $key );
+		$this->open_choices_form( Member_Announcements_API::url(), $sort, $base_url, $key );
 		?>
-			<input type="hidden" name="photo_comp_announcements" value="1" />
 			<div class="photo-comp-visibility-all">
 				<p><strong><?php echo esc_html( $label ); ?></strong></p>
 				<?php
@@ -345,7 +348,7 @@ class Member_Page_Shortcode {
 			<?php endforeach; ?>
 		</p>
 		<?php if ( null !== $shown ) : ?>
-			<?php $this->open_choices_form( add_query_arg( 'sort', $sort, $base_url ), Member_Visibility_API::url(), $key ); ?>
+			<?php $this->open_choices_form( Member_Visibility_API::url(), $sort, $base_url, $key ); ?>
 				<input type="hidden" name="photo_comp_visibility" value="1" />
 				<div class="photo-comp-visibility-all">
 					<p><strong><?php esc_html_e( 'Your images in past competitions', 'photo-competition-manager' ); ?></strong></p>

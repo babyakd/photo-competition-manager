@@ -12,6 +12,8 @@ defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Unsubscribe_Link;
 
+use function PhotoCompetitionManager\Support\site_name;
+
 /**
  * Stops announcements for the member whose link it is, with no login. It's a
  * page of its own, not a shortcode, so the links in announcements work without
@@ -139,6 +141,9 @@ class Unsubscribe_Page {
 	private function page( array $paragraphs, string $nonce_action = '' ): string {
 		( new Frontend() )->enqueue_styles();
 
+		$site_name = site_name();
+		$heading   = __( 'Emails about future competitions', 'photo-competition-manager' );
+
 		ob_start();
 		?>
 <!DOCTYPE html>
@@ -146,13 +151,13 @@ class Unsubscribe_Page {
 <head>
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title><?php echo esc_html( __( 'Emails about future competitions', 'photo-competition-manager' ) . ' - ' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ); ?></title>
+	<title><?php echo esc_html( $heading . ' - ' . $site_name ); ?></title>
 		<?php wp_print_styles( 'photo-competition-manager-frontend' ); ?>
 </head>
 <body class="photo-comp-unsubscribe-page">
 	<main class="photo-comp-unsubscribe">
-		<p><?php echo esc_html( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ); ?></p>
-		<h1><?php esc_html_e( 'Emails about future competitions', 'photo-competition-manager' ); ?></h1>
+		<p><?php echo esc_html( $site_name ); ?></p>
+		<h1><?php echo esc_html( $heading ); ?></h1>
 		<?php foreach ( $paragraphs as $paragraph ) : ?>
 			<p><?php echo esc_html( $paragraph ); ?></p>
 		<?php endforeach; ?>

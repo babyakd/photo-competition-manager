@@ -263,7 +263,7 @@ class Member_Page_Shortcode_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Post the form that works without JavaScript, from Ann's page, the way
+	 * Post a form that works without JavaScript, from Ann's page, the way
 	 * template_redirect sees it.
 	 *
 	 * @param array<string, mixed> $choices Posted choices.
@@ -275,7 +275,7 @@ class Member_Page_Shortcode_Test extends WP_UnitTestCase {
 		if ( '' !== $sort ) {
 			$_GET['sort'] = $sort;
 		}
-		$_POST    = array( 'photo_comp_visibility' => '1' ) + $choices;
+		$_POST    = $choices;
 		$_REQUEST = $_POST;
 
 		try {
@@ -309,8 +309,9 @@ class Member_Page_Shortcode_Test extends WP_UnitTestCase {
 
 		$location = $this->save_form(
 			array(
-				'visibility_all' => 'hide',
-				'visibility'     => array( $entry => 'hide' ),
+				'photo_comp_visibility' => '1',
+				'visibility_all'        => 'hide',
+				'visibility'            => array( $entry => 'hide' ),
 			),
 			Member_Entries::SORT_POSITION
 		);
@@ -335,7 +336,7 @@ class Member_Page_Shortcode_Test extends WP_UnitTestCase {
 		\PhotoCompetitionManager\Service\Public_Results::save( \PhotoCompetitionManager\Service\Public_Results::WITH_ARCHIVE );
 		Competition_Archive::save_settings( false );
 
-		$html = $this->follow( $this->save_form( array( 'visibility' => array( $bobs => 'hide' ) ) ) );
+		$html = $this->follow( $this->save_form( array( 'photo_comp_visibility' => '1', 'visibility' => array( $bobs => 'hide' ) ) ) );
 
 		$this->assertStringContainsString( '<p class="error">', $html );
 		$this->assertStringNotContainsString( '<p class="success">', $html );
@@ -344,7 +345,7 @@ class Member_Page_Shortcode_Test extends WP_UnitTestCase {
 	public function test_while_past_competitions_are_off_the_form_saves_nothing(): void {
 		$this->ann_entry();
 
-		$this->assertSame( '', $this->save_form( array( 'visibility_all' => 'hide' ) ) );
+		$this->assertSame( '', $this->save_form( array( 'photo_comp_visibility' => '1', 'visibility_all' => 'hide' ) ) );
 		$this->assertTrue( ( new Member_Visibility() )->status( ( new Members_Repository() )->find( (int) $this->ann->id ) )['shown'] );
 	}
 
@@ -385,16 +386,7 @@ class Member_Page_Shortcode_Test extends WP_UnitTestCase {
 		$this->assertTrue( $this->shows_announcements_on( $this->open( $this->ann_key() ) ) );
 
 		foreach ( array( 'off', 'on' ) as $choice ) {
-			$_GET     = array( Member_Page_Link::QUERY_ARG => $this->ann_key() );
-			$_POST    = array( 'photo_comp_announcements' => '1', 'announcements' => $choice );
-			$_REQUEST = $_POST;
-			$location = '';
-			try {
-				( new Member_Page_Shortcode() )->handle_visibility();
-			} catch ( Redirect_Exception $e ) {
-				$location = $e->getMessage();
-			}
-			$html = $this->follow( $location );
+			$html = $this->follow( $this->save_form( array( 'announcements' => $choice ) ) );
 
 			$this->assertSame( 'on' === $choice, ( new Announcements() )->may_send( $this->ann ) );
 			$this->assertSame( 'on' === $choice, $this->shows_announcements_on( $html ) );

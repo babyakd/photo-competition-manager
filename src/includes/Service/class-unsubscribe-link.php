@@ -11,6 +11,8 @@ defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 
 use PhotoCompetitionManager\Repository\Members_Repository;
 
+use function PhotoCompetitionManager\Support\sign_for_site;
+
 /**
  * An unsubscribe link carries a member's ID and a signature over it and the
  * site's ID, made with the site's salts. Nothing is stored and it never
@@ -26,6 +28,11 @@ class Unsubscribe_Link {
 	 * Query argument the key travels in.
 	 */
 	const QUERY_ARG = 'photo_comp_unsubscribe';
+
+	/**
+	 * What a key is signed for, so no other link's key opens this one.
+	 */
+	const PURPOSE = 'photocomp-unsubscribe';
 
 	/**
 	 * Members repository.
@@ -54,7 +61,7 @@ class Unsubscribe_Link {
 	public function url( object $member ): string {
 		$id = (string) (int) $member->id;
 
-		return add_query_arg( self::QUERY_ARG, $id . '.' . $this->sign( $id ), home_url( '/' ) );
+		return add_query_arg( self::QUERY_ARG, $id . '.' . sign_for_site( self::PURPOSE, $id ), home_url( '/' ) );
 	}
 
 	/**
@@ -66,7 +73,7 @@ class Unsubscribe_Link {
 	 * @return object|null Member row, or null.
 	 */
 	public function member( string $key ): ?object {
-		if ( ! preg_match( '/^(\d+)\.([a-f0-9]{64})$/D', $key, $parts ) || ! hash_equals( $this->sign( $parts[1] ), $parts[2] ) ) {
+		if ( ! preg_match( '/^(\d+)\.([a-f0-9]{64})$/D', $key, $parts ) || ! hash_equals( sign_for_site( self::PURPOSE, $parts[1] ), $parts[2] ) ) {
 			return null;
 		}
 
@@ -91,17 +98,5 @@ class Unsubscribe_Link {
 			'List-Unsubscribe: <' . $this->url( $member ) . '>',
 			'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
 		);
-	}
-
-	/**
-	 * Sign a member's ID for this site.
-	 *
-	 * @since 0.7.0
-	 *
-	 * @param string $id Member ID.
-	 * @return string
-	 */
-	private function sign( string $id ): string {
-		return hash_hmac( 'sha256', 'photocomp-unsubscribe|' . get_current_blog_id() . '|' . $id, wp_salt( 'auth' ) );
 	}
 }
