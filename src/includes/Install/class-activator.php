@@ -40,7 +40,7 @@ class Activator {
 	/**
 	 * Current data version. Bump it and add a step to maybe_upgrade() to migrate existing data.
 	 */
-	const DB_VERSION = 16;
+	const DB_VERSION = 17;
 
 	/**
 	 * Option holding the installed data version.
@@ -210,6 +210,12 @@ class Activator {
 		// and whether they're a club or a person. After the types step, which
 		// tags members in the old tag table.
 		if ( $installed < 16 && ! self::move_types_onto_members() ) {
+			return;
+		}
+
+		// Per-member settings get their own meta table, so a new one needs no
+		// schema change.
+		if ( $installed < 17 && ! self::add_member_meta_table() ) {
 			return;
 		}
 
@@ -800,6 +806,27 @@ class Activator {
 			&& self::column_exists( $competitions, 'registration_open' )
 			&& self::column_exists( $competitions, 'registration_closes' )
 			&& self::column_exists( $entrants, 'source' );
+	}
+
+	/**
+	 * Add the member meta table.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @return bool False if the table is still missing, so the step runs again.
+	 */
+	private static function add_member_meta_table(): bool {
+		global $wpdb;
+
+		$member_meta = $wpdb->prefix . 'photocomp_membermeta';
+
+		// Requests run upgrades without activating, so add the table here.
+		// Only when it's missing: DDL ends the running transaction.
+		if ( ! self::table_exists( $member_meta ) ) {
+			self::create_tables();
+		}
+
+		return self::table_exists( $member_meta );
 	}
 
 	/**

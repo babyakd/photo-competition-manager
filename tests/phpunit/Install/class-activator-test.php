@@ -24,6 +24,7 @@ use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Support\Competition_Settings;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
 use PhotoCompetitionManager\Tests\Legacy_Tables;
+use PhotoCompetitionManager\Tests\Member_Fixtures;
 use PhotoCompetitionManager\Tests\Workflow_Fixtures;
 use WP_UnitTestCase;
 
@@ -961,6 +962,35 @@ class Activator_Test extends WP_UnitTestCase {
 		remove_filter( 'query', $broken );
 		$this->assertSame( 15, (int) get_option( 'photo_comp_db_version' ) );
 		$this->assertNull( ( new Members_Repository() )->find( 7 )->type_id );
+	}
+
+	public function test_upgrade_to_17_creates_the_missing_member_meta_table(): void {
+		global $wpdb;
+		$member_id = Member_Fixtures::insert_with_grade( 'Jane Doe', 'jane@example.com', 'beginner' );
+		// A 0.6.0 site has no member meta table.
+		$this->point_at_missing( $wpdb->prefix . 'photocomp_membermeta' );
+		$this->record_ddl();
+		update_option( 'photo_comp_db_version', 16 );
+
+		Activator::maybe_upgrade();
+
+		$this->assertNotFalse( update_metadata( 'photocomp_member', $member_id, 'colour', 'blue' ) );
+		$this->assertSame( 'blue', get_metadata( 'photocomp_member', $member_id, 'colour', true ) );
+		// Temporary tables don't show up in SHOW TABLES, so the table still
+		// looks missing and the step runs again on the next request.
+		$this->assertSame( 16, (int) get_option( 'photo_comp_db_version' ) );
+	}
+
+	public function test_upgrade_to_17_leaves_an_existing_member_meta_table_alone(): void {
+		global $wpdb;
+		$this->record_ddl();
+		update_option( 'photo_comp_db_version', 16 );
+
+		Activator::maybe_upgrade();
+
+		$this->assertSame( array(), preg_grep( '/^(CREATE|ALTER|DESCRIBE)/i', $this->ddl ) );
+		$this->assertSame( "{$wpdb->prefix}photocomp_membermeta", $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', "{$wpdb->prefix}photocomp_membermeta" ) ) );
+		$this->assertSame( 17, (int) get_option( 'photo_comp_db_version' ) );
 	}
 
 	public function test_upgrade_to_13_keeps_a_clubs_results_public(): void {
