@@ -310,21 +310,21 @@ class Email_Kinds {
 				),
 			),
 			'registration_link'      => array(
-				'label'        => __( 'Confirm registration', 'photo-competition-manager' ),
-				'description'  => __( 'Sent to someone who registers for a competition, with a link to confirm their email address.', 'photo-competition-manager' ),
+				'label'        => __( 'Finish signing up', 'photo-competition-manager' ),
+				'description'  => __( 'Sent to someone who signs up for a competition, with a link to finish signing up.', 'photo-competition-manager' ),
 				'notification' => false,
-				'subject'      => __( 'Confirm your registration for {competition_title}', 'photo-competition-manager' ),
+				'subject'      => __( 'Finish signing up for {competition_title}', 'photo-competition-manager' ),
 				'body'         => self::body(
 					__( 'Hi {member_name},', 'photo-competition-manager' ),
-					__( 'Thanks for registering for {competition_title}. Use the button below to confirm your registration. You are not registered until you do.', 'photo-competition-manager' ),
-					self::button( '{registration_link}', __( 'Confirm registration', 'photo-competition-manager' ) ),
+					__( 'Thanks for signing up for {competition_title}. Use the button below to finish signing up. You are not entered until you do.', 'photo-competition-manager' ),
+					self::button( '{registration_link}', __( 'Finish signing up', 'photo-competition-manager' ) ),
 					__( 'This link works for 7 days, or until registration closes.', 'photo-competition-manager' ),
-					__( "If you didn't register, you can ignore this email.", 'photo-competition-manager' )
+					__( "If you didn't sign up, you can ignore this email.", 'photo-competition-manager' )
 				),
 				'tags'         => array(
 					'{registration_link}' => array(
 						'type'        => 'link',
-						'description' => __( 'The link to confirm the registration.', 'photo-competition-manager' ),
+						'description' => __( 'The link to finish signing up.', 'photo-competition-manager' ),
 					),
 				),
 			),

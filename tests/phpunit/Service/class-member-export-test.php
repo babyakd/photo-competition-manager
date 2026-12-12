@@ -385,7 +385,7 @@ class Member_Export_Test extends WP_UnitTestCase {
 
 		$exported = $this->only( $this->export( 'email@example.com' ), 'photo-competition-emails' );
 
-		$this->assertSame( array( 'Confirm registration' ), array_column( $exported, 'Kind' ) );
+		$this->assertSame( array( 'Finish signing up' ), array_column( $exported, 'Kind' ) );
 	}
 
 	/**
