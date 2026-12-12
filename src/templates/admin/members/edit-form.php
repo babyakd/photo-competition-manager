@@ -7,8 +7,9 @@
  * label), $data['grade_notes'] (string[]: how types that differ name and use
  * the grades), $data['members_url'] (string), $data['type_options'] (array<int,string>
  * of type ID => name; empty unless the club has several types),
- * $data['member_type'] (int|null: the member's type ID) and
- * $data['archive_on'] (bool: whether past competitions are on).
+ * $data['member_type'] (int|null: the member's type ID),
+ * $data['archive_on'] (bool: whether past competitions are on) and
+ * $data['stopped'] (bool: whether the member stopped emails about future competitions).
  *
  * Pure function of $data — reaches into no controller/trait state.
  *
@@ -72,6 +73,14 @@ if ( ! empty( $data['archive_on'] ) ) {
 	echo '</p>';
 	echo '<p class="description">' . esc_html__( 'Members can change this themselves, and hide single images, on their entries page.', 'photo-competition-manager' ) . '</p>';
 }
+
+echo '<p>';
+echo '<label>';
+echo '<input type="checkbox" name="member_announcements_on" value="1"' . checked( ! $data['stopped'], true, false ) . ' /> ';
+echo esc_html__( 'Subscribe to newsletter emails', 'photo-competition-manager' );
+echo '</label>';
+echo '</p>';
+echo '<p class="description">' . esc_html__( 'Emails about competitions that haven\'t opened yet. Only change this if the member asks you to. Upload links, voting links and results are sent either way.', 'photo-competition-manager' ) . '</p>';
 
 if ( $data['type_options'] ) {
 	echo '<p>';

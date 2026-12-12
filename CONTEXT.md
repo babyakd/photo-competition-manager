@@ -23,7 +23,7 @@ Removing everything the club holds about a member, whether an admin does it from
 _Avoid_: Erasing (except for WordPress's own tool), removing a member
 
 **Member page**:
-A member's own page listing every image they've entered, from every competition, newest first or best position first. Position and total score show once a competition's results are published. Entries in an archived competition are listed without their image. A member asks for a link to it by typing their email address on the page; the reply doesn't say whether the address is a member's, and each address can only ask once every few minutes. The link works for 7 days, and only on the site that sent it. Deactivated members can ask for one too and see the same page. While **Past competitions** are on, the page has Show / Hide for all their images and for each one that could appear there; each choice saves as it changes (or with a Save button without JavaScript), and only a POST changes one, since mail scanners open links.
+A member's own page listing every image they've entered, from every competition, newest first or best position first. Position and total score show once a competition's results are published. Entries in an archived competition are listed without their image. A member asks for a link to it by typing their email address on the page; the reply doesn't say whether the address is a member's, and each address can only ask once every few minutes. The link works for 7 days, and only on the site that sent it. Deactivated members can ask for one too and see the same page. While **Past competitions** are on, the page has Show / Hide for all their images and for each one that could appear there; each choice saves as it changes (or with a Save button without JavaScript), and only a POST changes one, since mail scanners open links. The page always has On / Off for emails about future competitions (see **Announcement**), saved the same way.
 _Avoid_: My account, profile (there is no login)
 
 **Past competitions**:
@@ -164,3 +164,7 @@ _Avoid_: Admin email (that's WordPress's own, for whoever runs the site)
 **Notification**:
 An email sent automatically when something happens, such as voting opening in a category or a member's upload being saved. A club can switch each kind of notification off.
 _Avoid_: Alert
+
+**Announcement**:
+An email telling members about a competition that hasn't opened yet. Unlike requested emails and notifications, a member can stop announcements: from the unsubscribe link in one, or with "Emails about future competitions" on their member page. An admin sees on the Members screen who has stopped them, and can stop or start them from the member's edit form when the member asks. Stopping announcements never stops any other email, so upload links, voting links, results and notifications still arrive. Deactivated members don't get announcements. To members they're "emails about future competitions"; on the Members screen they're "newsletter emails".
+_Avoid_: Reminder

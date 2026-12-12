@@ -18,6 +18,7 @@ use PhotoCompetitionManager\Tests\Type_Fixtures;
 use PhotoCompetitionManager\Dependencies;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
+use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Upload_Link_Service;
 use PhotoCompetitionManager\Tests\Member_Fixtures;
 use PhotoCompetitionManager\Tests\Workflow_Fixtures;
@@ -451,5 +452,32 @@ class Members_Controller_Render_Test extends Admin_Controller_Test_Case {
 
 		$this->assertSame( 1, $this->count_matching( $html, '//select[@name="member_type"]/option[@selected][@value="' . $individual . '"]' ) );
 		$this->assertSame( 1, $this->count_matching( $html, '//select[@name="member_type"]/option[@value="' . $team . '"]' ) );
+	}
+
+	public function test_members_who_stopped_announcements_are_marked_and_can_be_listed_on_their_own(): void {
+		$ann = $this->seed_member( 'Ann Murphy', 'ann@example.com' );
+		$this->seed_member( 'Bob Baker', 'bob@example.com' );
+		( new Announcements() )->set( $this->members->find( $ann ), false );
+		$marked = '//tbody/tr[contains(., "Unsubscribed from newsletter emails")]';
+
+		$everyone = $this->render_normalized();
+		$this->assertSame( 2, $this->count_matching( $everyone, '//tbody/tr' ) );
+		$this->assertSame( 1, $this->count_matching( $everyone, $marked ) );
+
+		$_GET['announcements'] = 'stopped';
+		$stopped               = $this->render_normalized();
+		$this->assertSame( 1, $this->count_matching( $stopped, '//tbody/tr' ) );
+		$this->assertSame( 1, $this->count_matching( $stopped, $marked . '/td[.="Ann Murphy"]' ) );
+	}
+
+	public function test_the_edit_form_shows_whether_a_member_gets_announcements(): void {
+		$ann  = $this->seed_member( 'Ann Murphy', 'ann@example.com' );
+		$box  = '//input[@type="checkbox"][@name="member_announcements_on"]';
+		$_GET = array( 'member_action' => 'edit', 'member' => $ann );
+
+		$this->assertSame( 1, $this->count_matching( $this->render_normalized(), $box . '[@checked]' ) );
+
+		( new Announcements() )->set( $this->members->find( $ann ), false );
+		$this->assertSame( 1, $this->count_matching( $this->render_normalized(), $box . '[not(@checked)]' ) );
 	}
 }

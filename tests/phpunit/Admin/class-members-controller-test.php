@@ -13,6 +13,7 @@ namespace PhotoCompetitionManager\Tests\Admin;
 
 require_once __DIR__ . '/class-admin-controller-test-case.php';
 
+use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Admin\Members_Controller;
 use PhotoCompetitionManager\Tests\Type_Fixtures;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
@@ -295,6 +296,16 @@ class Members_Controller_Test extends Admin_Controller_Test_Case {
 	 * @param bool $images_public Whether the box is ticked.
 	 */
 	private function save_images_public( int $id, bool $images_public ): void {
+		$this->save_edit_form( $id, $images_public ? array( 'member_images_public' => '1' ) : array() );
+	}
+
+	/**
+	 * Save the edit form for a member with some of its boxes ticked.
+	 *
+	 * @param int                   $id    Member ID.
+	 * @param array<string, string> $boxes Ticked boxes.
+	 */
+	private function save_edit_form( int $id, array $boxes ): void {
 		$_POST = array();
 		$this->set_post(
 			array(
@@ -304,7 +315,7 @@ class Members_Controller_Test extends Admin_Controller_Test_Case {
 				'member_email'             => 'ada@example.com',
 				'member_grade'             => 'advanced',
 				'member_active'            => '1',
-			) + ( $images_public ? array( 'member_images_public' => '1' ) : array() )
+			) + $boxes
 		);
 		$this->set_post_nonce( 'photo_competition_member_update_' . $id, 'photo_competition_member_nonce' );
 
@@ -338,6 +349,31 @@ class Members_Controller_Test extends Admin_Controller_Test_Case {
 		$this->members->set_images_public( $id, true );
 		$this->save_images_public( $id, false );
 		$this->assertSame( '1', $this->members->find( $id )->images_public );
+	}
+
+	public function test_an_admin_can_stop_announcements_for_a_member_and_start_them_again(): void {
+		$id            = $this->create_member( array( 'name' => 'Ada' ) );
+		$member        = $this->members->find( $id );
+		$announcements = new Announcements();
+
+		$this->save_edit_form( $id, array( 'member_announcements_on' => '1' ) );
+		$this->assertTrue( $announcements->may_send( $member ), 'saving the form with the box left ticked stops nothing' );
+
+		$this->save_edit_form( $id, array() );
+		$this->assertFalse( $announcements->may_send( $member ) );
+
+		$this->save_edit_form( $id, array( 'member_announcements_on' => '1' ) );
+		$this->assertTrue( $announcements->may_send( $member ) );
+	}
+
+	public function test_the_admin_is_told_when_the_announcements_choice_couldnt_be_saved(): void {
+		$id = $this->create_member( array( 'name' => 'Ada' ) );
+		( new Announcements() )->set( $this->members->find( $id ), false );
+		add_filter( 'update_photocomp_member_metadata', '__return_false' );
+
+		$this->save_edit_form( $id, array( 'member_announcements_on' => '1' ) );
+
+		$this->assertSame( array( 'error' ), wp_list_pluck( get_settings_errors( 'photo_competition_members' ), 'type' ) );
 	}
 
 	/**
