@@ -5,6 +5,7 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
 = 0.7.0 (unreleased) =
 * **Before you upgrade**
   * The plugin now requires PHP 8.0 or later. Sites on PHP 7.4 aren't offered the update
+  * The update runs one database upgrade (version 17), which adds an empty table for settings kept for each member. It doesn't change any existing data
 * **Voting in several categories at once**
   * New setting, **Let several categories take votes at once**, on the competition type form and a competition's Settings tab. It's off by default, so existing competitions work as before. It can't change once a category's voting has started
   * With it on, every category in the competition can take votes at the same time. Members vote from home, so there's no preview or slideshow before or during voting
@@ -19,8 +20,12 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
 * **Signing up**
   * The registration page now asks only for an email address and gives the same answer whether or not it belongs to a member. The emailed link's page does the rest: a member checks their name, which they can correct, and sees their grade, which only an organiser can change; a new address gives a name and grade
   * A blank name or a grade the competition doesn't use shows an error, and the link keeps working
+  * When a member corrects their name while signing up, the old and new names are recorded under **Competitions → Logs**
+  * The registration page says when uploads open or, once they're open, when they close. It used to say "Opens" with a date that could be in the past
   * The registration link email now reads "Finish signing up for {competition_title}". If you saved your own copy of that email under **Competitions → Settings → Emails**, it keeps the old wording until you edit or reset it
   * Registrations made before the update still work: their link's page fills in the name and grade they typed
+* **Public forms**
+  * The sign-up forms and the forms that ask for an upload link, voting links or a member page link now match the image upload form: labels above wide fields, and a clear blue button. Each competition on the registration page has its own box. If you styled these forms with your own CSS, check they still look right
 
 = 0.6.0 =
 * **Before you upgrade**
