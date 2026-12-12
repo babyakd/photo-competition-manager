@@ -9,7 +9,8 @@
  * or 0), $data['not_available'] (bool: the competition asked for can't be
  * sent), $data['templates_url'] and $data['send'], null without a
  * competition, else an array of count (members who'd be emailed), last_sent
- * (null, or at and count), problem (why it can't be sent, or ''),
+ * (null, or at and count), progress_url (the progress of a send that hasn't
+ * finished, or ''), problem (why it can't be sent, or ''),
  * has_entry_link, preview (null, or name (who it's for), subject and
  * message), action, action_url, nonce_action and nonce_field.
  *
@@ -58,6 +59,15 @@ if ( ! $send ) {
 
 echo '<h2>' . esc_html( $data['titles'][ $data['selected'] ] ) . '</h2>';
 
+if ( '' !== $send['progress_url'] ) {
+	// The progress notice above says it already, and says when it's done.
+	if ( '' === $data['progress'] ) {
+		echo '<p><strong>' . esc_html__( 'This newsletter is still being sent.', 'photo-competition-manager' ) . '</strong> <a href="' . esc_url( $send['progress_url'] ) . '">' . esc_html__( 'See its progress', 'photo-competition-manager' ) . '</a></p>';
+	}
+	echo '</div>';
+	return;
+}
+
 if ( $send['last_sent'] ) {
 	echo '<p><strong>' . esc_html(
 		sprintf(
@@ -87,7 +97,7 @@ echo '<p>' . esc_html(
 if ( '' !== $send['problem'] ) {
 	echo '<div class="notice notice-error inline"><p>' . esc_html( $send['problem'] ) . '</p></div>';
 } elseif ( ! $send['has_entry_link'] ) {
-	echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Members can\'t enter this competition by themselves, so the email has no link to enter. To let them sign up, turn on registration on the competition\'s Entrants tab.', 'photo-competition-manager' ) . '</p></div>';
+	echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Members can\'t enter this competition by themselves, so the email has no link to enter. To let them sign up, turn on registration on the competition\'s Entrants tab, or move the day it closes if that has passed.', 'photo-competition-manager' ) . '</p></div>';
 }
 
 if ( $send['preview'] ) {

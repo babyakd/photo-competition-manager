@@ -101,9 +101,10 @@ class Competition_Announcement_Test extends WP_UnitTestCase {
 		$competition = $this->competition(
 			10,
 			array(
-				'entry_mode'        => 'selected',
-				'registration_open' => true,
-				'entry_fee'         => '€20',
+				'entry_mode'           => 'selected',
+				'registration_open'    => true,
+				'entry_fee'            => '€20',
+				'payment_instructions' => 'Pay into account 12345678',
 			)
 		);
 		$sign_up = $this->page( 'Sign up here', '[competition_registration]' );
@@ -121,6 +122,7 @@ class Competition_Announcement_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( format_site_date( $competition->open_date ), $message );
 		$this->assertStringContainsString( format_site_date( $competition->close_date ), $message );
 		$this->assertStringContainsString( '€20', $message );
+		$this->assertStringNotContainsString( '12345678', $message, 'only entrants are told how to pay' );
 		$this->assertStringContainsString( 'href="' . esc_url( get_permalink( $sign_up ) ) . '"', $message );
 		$this->assertStringContainsString( 'href="' . esc_url( $link->url( $ann ) ) . '"', $message );
 		$this->assertStringNotContainsString( esc_url( $link->url( $bob ) ), $message );
@@ -244,6 +246,24 @@ class Competition_Announcement_Test extends WP_UnitTestCase {
 		$this->member( 'Ann' );
 
 		$this->assertSame( $this->queue( $competition ), $this->queue( $competition ) );
+	}
+
+	public function test_nothing_is_sent_when_the_send_cant_be_recorded(): void {
+		$competition  = $this->competition( 10 );
+		$competitions = new class() extends Competitions_Repository {
+			public function save_workflow( int $id, array $workflow ) {
+				return new \WP_Error( 'db_update_failed', 'Could not update competition.' );
+			}
+		};
+		$this->member( 'Ann' );
+
+		$refused = ( new Competition_Announcement( $competitions, $this->members ) )->queue( (int) $competition->id, $this->jobs );
+		foreach ( array_keys( Email_Job_Manager::get_all_jobs() ) as $job_id ) {
+			$this->jobs->run_in_background( (string) $job_id );
+		}
+
+		$this->assertWPError( $refused );
+		$this->assertSame( array(), $this->mail_recipients() );
 	}
 
 	public function test_how_many_it_went_to_is_kept_after_the_job_is_cleaned_up(): void {

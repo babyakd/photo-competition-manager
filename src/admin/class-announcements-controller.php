@@ -92,6 +92,22 @@ class Announcements_Controller {
 	}
 
 	/**
+	 * The page's address with a send's progress on it.
+	 *
+	 * @param int    $competition_id Competition ID.
+	 * @param string $job_id         Email job ID.
+	 * @return string
+	 */
+	private static function progress_url( int $competition_id, string $job_id ): string {
+		return self::url(
+			array(
+				'competition' => $competition_id,
+				'job_id'      => $job_id,
+			)
+		);
+	}
+
+	/**
 	 * Handle the Send button: queue the emails and show their progress.
 	 *
 	 * @return void
@@ -111,14 +127,7 @@ class Announcements_Controller {
 			$this->redirect_with_settings_errors( self::url( array( 'competition' => $competition_id ) ) );
 		}
 
-		wp_safe_redirect(
-			self::url(
-				array(
-					'competition' => $competition_id,
-					'job_id'      => $job_id,
-				)
-			)
-		);
+		wp_safe_redirect( self::progress_url( $competition_id, $job_id ) );
 		exit;
 	}
 
@@ -172,6 +181,7 @@ class Announcements_Controller {
 		return array(
 			'count'          => count( $recipients ),
 			'last_sent'      => $last_sent ? array( 'at' => $this->format_datetime( $last_sent['at'] ) ) + $last_sent : null,
+			'progress_url'   => $last_sent && '' !== $last_sent['job_id'] ? self::progress_url( (int) $competition->id, $last_sent['job_id'] ) : '',
 			'problem'        => is_wp_error( $entry_url ) ? $entry_url->get_error_message() : '',
 			'has_entry_link' => '' !== $entry_url,
 			'preview'        => $preview && ! is_wp_error( $preview ) ? array( 'name' => (string) $recipients[0]->name ) + $preview : null,

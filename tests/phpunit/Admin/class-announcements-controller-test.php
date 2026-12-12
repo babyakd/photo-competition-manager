@@ -110,6 +110,16 @@ class Announcements_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( 1, $this->count_matching( $this->render_page(), '//*[@data-job-id="' . $query['job_id'] . '"]' ) );
 	}
 
+	public function test_while_its_being_sent_the_page_links_to_the_progress_instead_of_offering_to_send(): void {
+		$this->seed_member( 'Ann' );
+		parse_str( (string) wp_parse_url( $this->send(), PHP_URL_QUERY ), $query );
+
+		$html = $this->render_page();
+		$this->assertSame( 1, $this->count_matching( $html, '//a[contains(@href, "job_id=' . $query['job_id'] . '")]' ) );
+		$this->assertSame( 0, $this->count_matching( $html, self::SEND_BUTTON ) );
+		$this->assertStringNotContainsString( 'Already sent', $html );
+	}
+
 	public function test_sending_again_needs_the_box_ticked(): void {
 		$this->seed_member( 'Ann' );
 		$this->send_all();

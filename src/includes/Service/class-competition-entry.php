@@ -545,21 +545,38 @@ class Competition_Entry {
 	 * @return string HTML.
 	 */
 	public static function fee_paragraph( object $competition ): string {
+		$paragraph = self::fee_amount_paragraph( $competition );
+		if ( '' === $paragraph ) {
+			return '';
+		}
+
+		$instructions = trim( (string) ( $competition->payment_instructions ?? '' ) );
+
+		return '' === $instructions ? $paragraph : $paragraph . wpautop( wp_kses_post( $instructions ) );
+	}
+
+	/**
+	 * The paragraph telling someone who hasn't entered the fee, without how
+	 * to pay it: only entrants are told that. '' when the competition has no
+	 * fee.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @return string HTML.
+	 */
+	public static function fee_amount_paragraph( object $competition ): string {
 		if ( ! self::has_fee( $competition ) ) {
 			return '';
 		}
 
-		$paragraph = '<p>' . esc_html(
+		return '<p>' . esc_html(
 			sprintf(
 				/* translators: %s: Entry fee, such as "€20" */
 				__( 'The entry fee is %s.', 'photo-competition-manager' ),
 				$competition->entry_fee
 			)
 		) . '</p>';
-
-		$instructions = trim( (string) ( $competition->payment_instructions ?? '' ) );
-
-		return '' === $instructions ? $paragraph : $paragraph . wpautop( wp_kses_post( $instructions ) );
 	}
 
 	/**

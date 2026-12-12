@@ -35,7 +35,8 @@ class Email_Kinds {
 	 * bulk by an email job has the job's wording (sending, sent, and stopped,
 	 * which takes the competition title, members emailed so far and members in
 	 * the job), the admin page that sends it and, if the job can skip members,
-	 * an _n_noop() plural saying why.
+	 * an _n_noop() plural saying why. One whose job finishes without that page
+	 * says so in its wording (leave).
 	 *
 	 * Built once per locale, since it never changes within a request.
 	 *
@@ -131,6 +132,7 @@ class Email_Kinds {
 				'job'          => array(
 					'page'    => 'photo-competition-manager-announcements',
 					'sending' => __( 'Sending newsletter emails...', 'photo-competition-manager' ),
+					'leave'   => __( 'You can leave this page. Anything left is sent in the background a few minutes later.', 'photo-competition-manager' ),
 					'sent'    => __( 'Newsletter emails sent.', 'photo-competition-manager' ),
 					/* translators: 1: Competition title, 2: Members emailed so far, 3: Members in the job */
 					'stopped' => __( 'Sending newsletter emails for %1$s stopped at %2$d of %3$d.', 'photo-competition-manager' ),
@@ -152,7 +154,7 @@ class Email_Kinds {
 					),
 					'{fee_info}'         => array(
 						'type'        => 'html',
-						'description' => __( "The competition's entry fee and how to pay it. Empty when there's no fee.", 'photo-competition-manager' ),
+						'description' => __( "The competition's entry fee, without how to pay it, as only entrants are told that. Empty when there's no fee.", 'photo-competition-manager' ),
 					),
 					'{entry_info}'       => array(
 						'type'        => 'html',

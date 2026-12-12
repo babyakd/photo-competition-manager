@@ -227,7 +227,13 @@ class Competition_Announcement {
 			return new WP_Error( 'no_recipients', __( 'There is no one to send this to.', 'photo-competition-manager' ) );
 		}
 
-		$this->workflow->record_announced( $competition_id, $job_id, count( $member_ids ) );
+		// Unrecorded, it could be sent to everyone again without confirming.
+		$recorded = $this->workflow->record_announced( $competition_id, $job_id, count( $member_ids ) );
+		if ( is_wp_error( $recorded ) ) {
+			$email_jobs->discard_job( $job_id, $recorded->get_error_message() );
+			return $recorded;
+		}
+
 		$email_jobs->finish_in_background( $job_id );
 
 		return $job_id;
@@ -240,7 +246,8 @@ class Competition_Announcement {
 	 *
 	 * @param object            $competition Competition row.
 	 * @param Email_Job_Manager $email_jobs  Email job queue.
-	 * @return array{at: string, count: int}|null When (UTC) and to how many members, or null when it hasn't been.
+	 * @return array{at: string, count: int, job_id: string}|null When (UTC), to how many members and, while it's still
+	 *                                                            being sent, the email job, else ''. Null when it hasn't been.
 	 */
 	public function last_sent( object $competition, Email_Job_Manager $email_jobs ): ?array {
 		$last = $this->workflow->announced( $competition );
@@ -249,11 +256,13 @@ class Competition_Announcement {
 		}
 
 		// How many it was for, until it finishes. Finished jobs are deleted after a while, and then that's all there is.
-		$job = $email_jobs->get_job( $last['job_id'] );
+		$job     = $email_jobs->get_job( $last['job_id'] );
+		$sending = $job && Email_Job_Manager::is_unfinished( $job );
 
 		return array(
-			'at'    => $last['at'],
-			'count' => $job && ! Email_Job_Manager::is_unfinished( $job ) ? $job['sent_count'] : $last['count'],
+			'at'     => $last['at'],
+			'count'  => $job && ! $sending ? $job['sent_count'] : $last['count'],
+			'job_id' => $sending ? $last['job_id'] : '',
 		);
 	}
 
@@ -309,7 +318,7 @@ class Competition_Announcement {
 				: sprintf( __( 'It opens on %1$s and closes on %2$s.', 'photo-competition-manager' ), $opens, $closes ),
 			'{open_date}'        => $opens,
 			'{close_date}'       => $closes,
-			'{fee_info}'         => Competition_Entry::fee_paragraph( $competition ),
+			'{fee_info}'         => Competition_Entry::fee_amount_paragraph( $competition ),
 			'{entry_info}'       => $this->entry_paragraphs( $competition ),
 			'{unsubscribe_link}' => $this->unsubscribe->url( $member ),
 		);
