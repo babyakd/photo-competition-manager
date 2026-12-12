@@ -59,4 +59,21 @@ class Member_Meta {
 	public function update( int $member_id, string $key, $value ) {
 		return update_metadata( self::TYPE, $member_id, $key, $value );
 	}
+
+	/**
+	 * Delete every value a member has, for when the member is deleted.
+	 *
+	 * @param int $member_id Member ID.
+	 * @return bool False if the rows couldn't be deleted.
+	 */
+	public function delete_all( int $member_id ): bool {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$deleted = $wpdb->delete( $wpdb->photocomp_membermeta, array( 'photocomp_member_id' => $member_id ), array( '%d' ) );
+
+		wp_cache_delete( $member_id, self::TYPE . '_meta' );
+
+		return false !== $deleted;
+	}
 }

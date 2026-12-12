@@ -12,6 +12,7 @@ use PhotoCompetitionManager\Tests\Vote_Fixtures;
 use PhotoCompetitionManager\Tests\Type_Fixtures;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Logs_Repository;
+use PhotoCompetitionManager\Repository\Member_Meta;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Recorded_Results_Repository;
 use PhotoCompetitionManager\Repository\Upload_Token_Repository;
@@ -185,6 +186,24 @@ class Member_Deletion_Test extends WP_UnitTestCase {
 		$this->assertWPError( $result );
 		$this->assertSame( 'missing_member', $result->get_error_code() );
 		$this->assertSame( array( $johns_entry => 4.0 ), $this->votes->get_votes_by_voter( $competition_id, 'colour', 'Jane Doe' ) );
+	}
+
+	public function test_a_deleted_members_settings_go_and_other_members_keep_theirs(): void {
+		$meta    = new Member_Meta();
+		$jane_id = $this->create_member( 'Jane Doe', 'jane@example.com' );
+		$john_id = $this->create_member( 'John Murphy', 'john@example.com' );
+		$meta->update( $jane_id, 'colour', 'blue' );
+		$meta->update( $jane_id, 'size', 'large' );
+		$meta->update( $john_id, 'colour', 'green' );
+		// Read once, so the cached values would show if only the rows went.
+		$this->assertSame( 'blue', $meta->get( $jane_id, 'colour' ) );
+
+		$this->assertSame( 0, $this->delete( $jane_id ) );
+
+		$this->assertSame( array(), get_metadata( 'photocomp_member', $jane_id ) );
+		wp_cache_flush();
+		$this->assertSame( array(), get_metadata( 'photocomp_member', $jane_id ) );
+		$this->assertSame( 'green', $meta->get( $john_id, 'colour' ) );
 	}
 
 	public function test_log_rows_about_a_deleted_member_go_and_others_stay(): void {
