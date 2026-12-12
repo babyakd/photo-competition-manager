@@ -128,10 +128,11 @@
 	margin-bottom: 0;
 }
 
-/* Sign-up page: a box for each competition, and one for the form the emailed link opens. */
+/* Sign-up page: a box for each competition, and one for the form the emailed link opens. The unsubscribe page is one box. */
 .photo-comp-registration-competition,
 .photo-comp-registration-confirm,
-.photo-comp-member-link-form {
+.photo-comp-member-link-form,
+.photo-comp-unsubscribe {
 	box-sizing: border-box;
 	margin: 0 0 2em;
 	padding: 2em;
@@ -161,9 +162,24 @@
 @media (max-width: 768px) {
 	.photo-comp-registration-competition,
 	.photo-comp-registration-confirm,
-	.photo-comp-member-link-form {
+	.photo-comp-member-link-form,
+	.photo-comp-unsubscribe {
 		padding: 1.25em;
 	}
+}
+
+/* The unsubscribe page has no theme around it. */
+.photo-comp-unsubscribe-page {
+	max-width: 600px;
+	margin: 2em auto;
+	padding: 0 1em;
+	font-family: system-ui, sans-serif;
+	line-height: 1.5;
+}
+
+.photo-comp-unsubscribe h1 {
+	font-size: 1.5em;
+	overflow-wrap: anywhere;
 }
 
 .member-info {
