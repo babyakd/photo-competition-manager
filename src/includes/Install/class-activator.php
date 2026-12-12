@@ -1536,6 +1536,19 @@ class Activator {
 			KEY expires_at (expires_at)
 		) {$charset_collate};";
 
+		// Per-member settings that aren't part of who the member is, through
+		// WordPress's metadata API with the meta type `photocomp_member`, so a
+		// new one needs no schema change. Shaped the way core expects a meta table.
+		$member_meta = "CREATE TABLE {$wpdb->prefix}photocomp_membermeta (
+			meta_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			photocomp_member_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			meta_key VARCHAR(255) NULL,
+			meta_value LONGTEXT NULL,
+			PRIMARY KEY  (meta_id),
+			KEY photocomp_member_id (photocomp_member_id),
+			KEY meta_key (meta_key(191))
+		) {$charset_collate};";
+
 		return array(
 			$members,
 			$competitions,
@@ -1551,6 +1564,7 @@ class Activator {
 			$member_types,
 			$entrants,
 			$registrations,
+			$member_meta,
 		);
 	}
 }
