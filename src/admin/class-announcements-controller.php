@@ -136,7 +136,7 @@ class Announcements_Controller {
 		$competition_id = isset( $_GET['competition'] ) ? absint( wp_unslash( $_GET['competition'] ) ) : 0;
 		$competitions   = array_column( $this->announcement->competitions(), null, 'id' );
 		// Opened from the menu, it shows the soonest to open.
-		$competition = $competition_id ? ( $competitions[ $competition_id ] ?? null ) : ( array_values( $competitions )[0] ?? null );
+		$competition = $competitions[ $competition_id ? $competition_id : (int) array_key_first( $competitions ) ] ?? null;
 		$labels      = new Competition_Labels();
 
 		settings_errors( self::GROUP );
@@ -170,13 +170,11 @@ class Announcements_Controller {
 		$preview    = $recipients ? $this->announcement->preview( $competition, $recipients[0] ) : null;
 
 		return array(
-			'competition_id' => (int) $competition->id,
 			'count'          => count( $recipients ),
 			'last_sent'      => $last_sent ? array( 'at' => $this->format_datetime( $last_sent['at'] ) ) + $last_sent : null,
 			'problem'        => is_wp_error( $entry_url ) ? $entry_url->get_error_message() : '',
 			'has_entry_link' => '' !== $entry_url,
-			'preview_name'   => $recipients ? (string) $recipients[0]->name : '',
-			'preview'        => is_wp_error( $preview ) ? null : $preview,
+			'preview'        => $preview && ! is_wp_error( $preview ) ? array( 'name' => (string) $recipients[0]->name ) + $preview : null,
 			'action'         => self::SEND_ACTION,
 			'action_url'     => self::url(),
 			'nonce_action'   => self::NONCE_ACTION . (int) $competition->id,

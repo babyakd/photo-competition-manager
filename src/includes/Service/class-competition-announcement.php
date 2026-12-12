@@ -107,21 +107,16 @@ class Competition_Announcement {
 	 * @return object[] Competition rows.
 	 */
 	public function competitions(): array {
-		$competitions = array_values( array_filter( $this->competitions->all_unclosed(), array( $this, 'can_announce' ) ) );
-		usort( $competitions, fn( $a, $b ) => strcmp( (string) $a->open_date, (string) $b->open_date ) );
-
-		return $competitions;
+		return array_values( array_filter( $this->competitions->all_unclosed_by_open_date(), array( $this, 'can_announce' ) ) );
 	}
 
 	/**
 	 * Whether a competition can be announced: it hasn't opened yet and isn't archived.
 	 *
-	 * @since 0.7.0
-	 *
 	 * @param object $competition Competition row.
 	 * @return bool
 	 */
-	public function can_announce( object $competition ): bool {
+	private function can_announce( object $competition ): bool {
 		return Competition_Workflow::PHASE_SCHEDULED === $this->workflow->phase( $competition );
 	}
 
@@ -145,9 +140,22 @@ class Competition_Announcement {
 		return array_values(
 			array_filter(
 				$members,
-				fn( $member ) => ! empty( $member->email ) && ! isset( $entrants[ (int) $member->id ] ) && $this->announcements->may_send( $member )
+				fn( $member ) => $this->may_send_to( $member, isset( $entrants[ (int) $member->id ] ) )
 			)
 		);
+	}
+
+	/**
+	 * Whether a member of the competition's type gets its announcement: they
+	 * have an email address, aren't an entrant already and haven't stopped
+	 * announcements.
+	 *
+	 * @param object $member  Member row.
+	 * @param bool   $entered Whether they're an entrant of the competition.
+	 * @return bool
+	 */
+	private function may_send_to( object $member, bool $entered ): bool {
+		return ! empty( $member->email ) && ! $entered && $this->announcements->may_send( $member );
 	}
 
 	/**
@@ -213,14 +221,14 @@ class Competition_Announcement {
 			return $entry_url;
 		}
 
-		$member_ids = array_map( 'intval', wp_list_pluck( $this->recipients( $competition ), 'id' ) );
+		$member_ids = wp_list_pluck( $this->recipients( $competition ), 'id' );
 		$job_id     = $email_jobs->queue( self::KIND, $competition_id, $member_ids );
 		if ( ! $job_id ) {
 			return new WP_Error( 'no_recipients', __( 'There is no one to send this to.', 'photo-competition-manager' ) );
 		}
 
 		$this->workflow->record_announced( $competition_id, $job_id, count( $member_ids ) );
-		wp_schedule_single_event( time() + Email_Job_Manager::ABANDONED_AFTER, Email_Job_Manager::BACKGROUND_HOOK, array( $job_id ) );
+		$email_jobs->finish_in_background( $job_id );
 
 		return $job_id;
 	}
@@ -275,7 +283,7 @@ class Competition_Announcement {
 	 */
 	public function send( object $competition, object $member ) {
 		$entered = Competition_Entry::is_selected( $competition ) && $this->entrants->has( (int) $competition->id, (int) $member->id );
-		if ( $entered || ! $this->can_announce( $competition ) || ! $this->announcements->may_send( $member ) ) {
+		if ( ! $this->can_announce( $competition ) || ! $this->may_send_to( $member, $entered ) ) {
 			return 'skipped';
 		}
 

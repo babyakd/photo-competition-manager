@@ -60,16 +60,17 @@ class Email_Service {
 	 * @return string|WP_Error 'sent', 'skipped', or why it wasn't sent.
 	 */
 	public function send( string $kind, object $member, ?object $competition, array $tags, array $headers = array() ) {
-		$email = $this->compose( $kind, $member, $competition, $tags );
-		if ( is_wp_error( $email ) ) {
-			return $email;
+		$error = $this->check_tags( $kind, $tags );
+		if ( $error ) {
+			return $error;
 		}
 
 		if ( ! $this->is_template_enabled( $kind ) ) {
 			return 'skipped';
 		}
 
-		$sent = $this->send_mail( $member->email, $email['subject'], $email['message'], array_merge( array( 'Content-Type: text/html; charset=UTF-8' ), $headers ) );
+		$email = $this->build( $kind, $member, $competition, $tags );
+		$sent  = $this->send_mail( $member->email, $email['subject'], $email['message'], array_merge( array( 'Content-Type: text/html; charset=UTF-8' ), $headers ) );
 
 		if ( ! $sent ) {
 			return new WP_Error( 'send_failed', __( 'Failed to send email.', 'photo-competition-manager' ) );
@@ -97,6 +98,17 @@ class Email_Service {
 	 * @return array{subject: string, message: string}|WP_Error The plain-text subject and the HTML message, or why there isn't one.
 	 */
 	public function compose( string $kind, object $member, ?object $competition, array $tags ) {
+		return $this->check_tags( $kind, $tags ) ?? $this->build( $kind, $member, $competition, $tags );
+	}
+
+	/**
+	 * Check that a kind of email exists and is given all of its own merge tags, and no others.
+	 *
+	 * @param string                $kind Kind key.
+	 * @param array<string, string> $tags Values for the kind's own merge tags.
+	 * @return WP_Error|null What's wrong, or null.
+	 */
+	private function check_tags( string $kind, array $tags ): ?WP_Error {
 		$definition = Email_Kinds::get( $kind );
 		if ( ! $definition ) {
 			return new WP_Error( 'unknown_email_kind', sprintf( 'Unknown email kind "%s"', $kind ) );
@@ -110,6 +122,19 @@ class Email_Service {
 			);
 		}
 
+		return null;
+	}
+
+	/**
+	 * Build the email from its template, once its kind and tags are checked.
+	 *
+	 * @param string                $kind        Kind key.
+	 * @param object                $member      Member row.
+	 * @param object|null           $competition Competition row, if the email is about one.
+	 * @param array<string, string> $tags        Values for the kind's own merge tags.
+	 * @return array{subject: string, message: string}
+	 */
+	private function build( string $kind, object $member, ?object $competition, array $tags ): array {
 		$template  = $this->get_template( $kind );
 		$values    = array(
 			'{member_name}'       => self::name_of( $member ),
@@ -139,13 +164,12 @@ class Email_Service {
 		foreach ( $values as $tag => $value ) {
 			if ( 'html' === $types[ $tag ] ) {
 				$filled[ $tag ] = $value;
-			} else {
-				$filled[ $tag ] = 'link' === $types[ $tag ] ? esc_url( $value ) : esc_html( $value );
-			}
-
-			// The editor's link button puts http:// in front of a tag, which has its own.
-			if ( 'link' === $types[ $tag ] ) {
+			} elseif ( 'link' === $types[ $tag ] ) {
+				$filled[ $tag ] = esc_url( $value );
+				// The editor's link button puts http:// in front of a tag, which has its own.
 				$body = str_replace( array( 'http://' . $tag, 'https://' . $tag ), $tag, $body );
+			} else {
+				$filled[ $tag ] = esc_html( $value );
 			}
 		}
 

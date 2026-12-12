@@ -71,12 +71,11 @@ class Competition_Announcement_Test extends WP_UnitTestCase {
 	public function test_only_competitions_that_havent_opened_can_be_announced_the_soonest_first(): void {
 		$later    = $this->competition( 20 );
 		$soon     = $this->competition( 10 );
-		$open     = $this->competition( -2 );
 		$archived = $this->competition( 30 );
+		$this->competition( -2 );
 		$this->competitions->archive( (int) $archived->id );
 
 		$this->assertSame( array( $soon->id, $later->id ), wp_list_pluck( $this->announcement->competitions(), 'id' ) );
-		$this->assertNotNull( $open );
 	}
 
 	public function test_it_goes_to_active_members_of_the_type_who_havent_unsubscribed_or_entered(): void {

@@ -8,9 +8,9 @@
  * => title, of those that haven't opened), $data['selected'] (competition ID,
  * or 0), $data['not_available'] (bool: the competition asked for can't be
  * sent), $data['templates_url'] and $data['send'], null without a
- * competition, else an array of competition_id, count (members who'd be
- * emailed), last_sent (null, or at and count), problem (why it can't be sent,
- * or ''), has_entry_link, preview_name, preview (null, or subject and
+ * competition, else an array of count (members who'd be emailed), last_sent
+ * (null, or at and count), problem (why it can't be sent, or ''),
+ * has_entry_link, preview (null, or name (who it's for), subject and
  * message), action, action_url, nonce_action and nonce_field.
  *
  * Pure function of $data — reaches into no controller/trait state.
@@ -56,7 +56,7 @@ if ( ! $send ) {
 	return;
 }
 
-echo '<h2>' . esc_html( $data['titles'][ $send['competition_id'] ] ) . '</h2>';
+echo '<h2>' . esc_html( $data['titles'][ $data['selected'] ] ) . '</h2>';
 
 if ( $send['last_sent'] ) {
 	echo '<p><strong>' . esc_html(
@@ -93,7 +93,7 @@ if ( '' !== $send['problem'] ) {
 if ( $send['preview'] ) {
 	echo '<h3>' . esc_html__( 'Preview', 'photo-competition-manager' ) . '</h3>';
 	/* translators: %s: member's name */
-	echo '<p>' . esc_html( sprintf( __( 'The email as %s will get it:', 'photo-competition-manager' ), $send['preview_name'] ) ) . '</p>';
+	echo '<p>' . esc_html( sprintf( __( 'The email as %s will get it:', 'photo-competition-manager' ), $send['preview']['name'] ) ) . '</p>';
 	echo '<p><strong>' . esc_html__( 'Subject:', 'photo-competition-manager' ) . '</strong> ' . esc_html( $send['preview']['subject'] ) . '</p>';
 	// Sandboxed, so the email's styles and links stay out of the admin page. Escaped with
 	// esc_textarea(), as esc_attr() leaves an &lt; in the email as it is, and the frame would read it as a tag.
@@ -105,7 +105,7 @@ if ( '' === $send['problem'] ) {
 	echo '<form method="post" action="' . esc_url( $send['action_url'] ) . '">';
 	wp_nonce_field( $send['nonce_action'], $send['nonce_field'] );
 	echo '<input type="hidden" name="photo_competition_action" value="' . esc_attr( $send['action'] ) . '" />';
-	echo '<input type="hidden" name="competition_id" value="' . esc_attr( (string) $send['competition_id'] ) . '" />';
+	echo '<input type="hidden" name="competition_id" value="' . esc_attr( (string) $data['selected'] ) . '" />';
 	if ( $send['last_sent'] ) {
 		echo '<p><label><input type="checkbox" name="again" value="1" required /> ' . esc_html__( 'Send it again. Members who got it before will get it a second time.', 'photo-competition-manager' ) . '</label></p>';
 	}

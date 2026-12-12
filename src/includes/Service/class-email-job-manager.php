@@ -360,6 +360,19 @@ class Email_Job_Manager {
 	}
 
 	/**
+	 * Have what's left of a job sent in the background a few minutes from
+	 * now, in case the admin page sending it is closed before it's done.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param string $job_id Job ID.
+	 * @return void
+	 */
+	public function finish_in_background( string $job_id ): void {
+		wp_schedule_single_event( time() + self::ABANDONED_AFTER, self::BACKGROUND_HOOK, array( $job_id ) );
+	}
+
+	/**
 	 * Send a job's batches from a cron event, as no admin page is open to send
 	 * them, until it's done or the time budget runs out. What's left goes to
 	 * an event a minute later. A batch an admin page is sending meanwhile
