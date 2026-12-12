@@ -140,10 +140,10 @@ class Upload_Links_On_Open_Test extends WP_UnitTestCase {
 	public function test_an_entrant_who_confirmed_while_uploads_were_open_is_not_sent_another(): void {
 		$competition  = $this->competition();
 		$registration = new Registration();
-		$registration->request( (int) $competition->id, 'Cat', 'cat@example.com', 'beginner', 'https://example.com/register/' );
+		$registration->request( (int) $competition->id, 'cat@example.com', 'https://example.com/register/' );
 		preg_match( '#https://example\.com/register/[^"\s<]*#', $this->last_mail()['message'], $match );
 		parse_str( (string) wp_parse_url( html_entity_decode( $match[0] ?? '' ), PHP_URL_QUERY ), $args );
-		$this->assertSame( 'registered', $registration->confirm( (string) ( $args[ Registration::QUERY_ARG ] ?? '' ) )['status'] );
+		$this->assertSame( 'registered', $registration->confirm( (string) ( $args[ Registration::QUERY_ARG ] ?? '' ), 'Cat', 'beginner' )['status'] );
 		$this->catch_mail();
 
 		$this->on_open()->send( (int) $competition->id );
