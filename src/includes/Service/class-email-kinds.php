@@ -30,7 +30,8 @@ class Email_Kinds {
 	 * whether it is a notification (which an admin can switch off) and, if so,
 	 * whether it is on by default, its default subject and body, and its own
 	 * merge tags. A tag's type is text, link or html, and it may name an older
-	 * tag it replaces in saved emails (see Email_Service). A kind sent to members in
+	 * tag it replaces in saved emails, or have the paragraph that goes at the end
+	 * of a saved email without the tag (see Email_Service). A kind sent to members in
 	 * bulk by an email job has the job's wording (sending, sent, and stopped,
 	 * which takes the competition title, members emailed so far and members in
 	 * the job), the admin page that sends it and, if the job can skip members,
@@ -59,6 +60,12 @@ class Email_Kinds {
 	 * @return array<string, array<string, mixed>>
 	 */
 	private static function build(): array {
+		$unsubscribe = sprintf(
+			/* translators: %s: link to unsubscribe, reading "Stop these emails" */
+			__( "Don't want emails about future competitions? %s. You'll still get upload links, voting links and results.", 'photo-competition-manager' ),
+			'<a href="{unsubscribe_link}">' . esc_html__( 'Stop these emails', 'photo-competition-manager' ) . '</a>'
+		);
+
 		return array(
 			'upload_reminder'        => array(
 				'label'        => __( 'Upload link', 'photo-competition-manager' ),
@@ -105,6 +112,56 @@ class Email_Kinds {
 					'{archive_info}' => array(
 						'type'        => 'html',
 						'description' => __( "A paragraph saying whether the member's images show in the past competitions, with a link to their entries page to change it. Empty while past competitions are off.", 'photo-competition-manager' ),
+					),
+				),
+			),
+			'announcement'           => array(
+				'label'        => __( 'Newsletter', 'photo-competition-manager' ),
+				'description'  => __( 'Sent by an organiser from Competitions → Send newsletter, to tell members about a competition before it opens. Members can unsubscribe from these emails.', 'photo-competition-manager' ),
+				'notification' => false,
+				'subject'      => __( 'Coming up: {competition_title}', 'photo-competition-manager' ),
+				'body'         => self::body(
+					__( 'Hi {member_name},', 'photo-competition-manager' ),
+					__( '{competition_title} is coming up. {dates_info}', 'photo-competition-manager' ),
+					'{fee_info}',
+					'{entry_info}',
+					__( 'If you have any questions, please contact the competition organiser.', 'photo-competition-manager' ),
+					$unsubscribe
+				),
+				'job'          => array(
+					'page'    => 'photo-competition-manager-announcements',
+					'sending' => __( 'Sending newsletter emails...', 'photo-competition-manager' ),
+					'sent'    => __( 'Newsletter emails sent.', 'photo-competition-manager' ),
+					/* translators: 1: Competition title, 2: Members emailed so far, 3: Members in the job */
+					'stopped' => __( 'Sending newsletter emails for %1$s stopped at %2$d of %3$d.', 'photo-competition-manager' ),
+					/* translators: %d: Members skipped */
+					'skipped' => _n_noop( '%d member was skipped because they had unsubscribed or entered, or the competition had opened.', '%d members were skipped because they had unsubscribed or entered, or the competition had opened.', 'photo-competition-manager' ),
+				),
+				'tags'         => array(
+					'{dates_info}'       => array(
+						'type'        => 'text',
+						'description' => __( 'A sentence saying when the competition opens and, if it has a close date, when it closes.', 'photo-competition-manager' ),
+					),
+					'{open_date}'        => array(
+						'type'        => 'text',
+						'description' => __( "The competition's open date.", 'photo-competition-manager' ),
+					),
+					'{close_date}'       => array(
+						'type'        => 'text',
+						'description' => __( "The competition's close date. Empty when it has none.", 'photo-competition-manager' ),
+					),
+					'{fee_info}'         => array(
+						'type'        => 'html',
+						'description' => __( "The competition's entry fee and how to pay it. Empty when there's no fee.", 'photo-competition-manager' ),
+					),
+					'{entry_info}'       => array(
+						'type'        => 'html',
+						'description' => __( "How to enter, with a button to the registration page, or to the upload page when everyone in the competition's type can enter. Empty when members can't enter by themselves.", 'photo-competition-manager' ),
+					),
+					'{unsubscribe_link}' => array(
+						'type'        => 'link',
+						'description' => __( "The member's own link to stop these emails. An email without it gets it at the end.", 'photo-competition-manager' ),
+						'required'    => self::body( $unsubscribe ),
 					),
 				),
 			),

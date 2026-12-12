@@ -150,6 +150,13 @@ class Email_Job_Manager {
 	private $voting_links;
 
 	/**
+	 * Announcements of competitions that haven't opened.
+	 *
+	 * @var Competition_Announcement
+	 */
+	private $announcement;
+
+	/**
 	 * Category rankings for the batch being sent.
 	 *
 	 * Every member in a results batch gets the same results, so each category
@@ -201,6 +208,7 @@ class Email_Job_Manager {
 		$this->entries       = $entries ?? new Entries( $competitions, $images, $members );
 		$this->upload_links  = $upload_links ?? new Upload_Link_Service( null, $competitions, $members, $email_service );
 		$this->voting_links  = new Voting_Link_Service( $competitions, $members, null, $email_service );
+		$this->announcement  = new Competition_Announcement( $competitions, $members, $email_service );
 	}
 
 	/**
@@ -551,6 +559,9 @@ class Email_Job_Manager {
 				}
 
 				return 'sent';
+
+			case Competition_Announcement::KIND:
+				return $this->announcement->send( $competition, $member );
 
 			case 'voting_opened':
 				return $this->email_service->send(
