@@ -240,12 +240,12 @@ class Competition_Announcement {
 			return null;
 		}
 
-		// Finished jobs are deleted after a while; then how many it was for is all there is.
+		// How many it was for, until it finishes. Finished jobs are deleted after a while, and then that's all there is.
 		$job = $email_jobs->get_job( $last['job_id'] );
 
 		return array(
 			'at'    => $last['at'],
-			'count' => $job ? $job['sent_count'] : $last['count'],
+			'count' => $job && ! Email_Job_Manager::is_unfinished( $job ) ? $job['sent_count'] : $last['count'],
 		);
 	}
 

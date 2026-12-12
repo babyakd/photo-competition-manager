@@ -18,6 +18,7 @@ use PhotoCompetitionManager\Tests\Type_Fixtures;
 use PhotoCompetitionManager\Dependencies;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
+use PhotoCompetitionManager\Admin\Admin_Screen;
 use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Upload_Link_Service;
 use PhotoCompetitionManager\Tests\Member_Fixtures;
@@ -479,5 +480,17 @@ class Members_Controller_Render_Test extends Admin_Controller_Test_Case {
 
 		( new Announcements() )->set( $this->members->find( $ann ), false );
 		$this->assertSame( 1, $this->count_matching( $this->render_normalized(), $box . '[not(@checked)]' ) );
+	}
+
+	public function test_the_edit_form_links_to_the_page_newsletters_are_sent_from(): void {
+		global $submenu;
+
+		$_GET = array( 'member_action' => 'edit', 'member' => $this->seed_member( 'Ann Murphy', 'ann@example.com' ) );
+		$html = $this->render_normalized();
+		( new Admin_Screen() )->register_menu();
+
+		$newsletter = array_values( wp_list_filter( $submenu['photo-competition-manager'], array( 0 => 'Send newsletter' ) ) );
+		$this->assertCount( 1, $newsletter );
+		$this->assertSame( 1, $this->count_matching( $html, '//a[.="Send newsletter"][contains(@href, "page=' . $newsletter[0][2] . '")]' ) );
 	}
 }

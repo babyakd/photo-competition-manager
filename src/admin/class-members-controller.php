@@ -1108,14 +1108,15 @@ class Members_Controller {
 		return $this->render_template(
 			'admin/members/edit-form.php',
 			array(
-				'member'        => $member,
-				'grade_options' => Competition_Settings::grade_labels(),
-				'grade_notes'   => $this->grade_mapping_notes(),
-				'members_url'   => $this->members_url(),
-				'type_options'  => $type_options,
-				'member_type'   => null === $member->type_id ? null : (int) $member->type_id,
-				'archive_on'    => Competition_Archive::settings()['enabled'],
-				'stopped'       => ( new Announcements() )->stopped( $member ),
+				'member'         => $member,
+				'grade_options'  => Competition_Settings::grade_labels(),
+				'grade_notes'    => $this->grade_mapping_notes(),
+				'members_url'    => $this->members_url(),
+				'type_options'   => $type_options,
+				'member_type'    => null === $member->type_id ? null : (int) $member->type_id,
+				'archive_on'     => Competition_Archive::settings()['enabled'],
+				'stopped'        => ( new Announcements() )->stopped( $member ),
+				'newsletter_url' => Announcements_Controller::url(),
 			)
 		);
 	}
