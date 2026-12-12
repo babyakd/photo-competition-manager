@@ -34,6 +34,8 @@ trait Sent_Mail {
 	 */
 	private function fail_mail(): void {
 		$this->sent_mail = array();
+		// Tests that catch_mail() in set_up would otherwise record the email before it fails.
+		remove_filter( 'pre_wp_mail', array( $this, 'record_sent_mail' ), 10 );
 		add_filter( 'pre_wp_mail', '__return_false' );
 	}
 

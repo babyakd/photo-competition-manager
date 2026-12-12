@@ -655,6 +655,7 @@ class Email_Job_Manager_Test extends WP_UnitTestCase {
 		$this->assertSame( 0, $job['sent_count'] );
 		$this->assertSame( 1, $job['failed_count'] );
 		$this->assertStringContainsString( 'a@example.com', $job['error_log'][0] );
+		$this->assertSame( array(), $this->sent_mail, 'A failed email is not recorded as sent.' );
 		$this->assertSame( 'completed', $job['status'] );
 	}
 

@@ -65,12 +65,12 @@ trait Entry_Files {
 		for ( $missing = $folder; ! is_dir( $missing ); $missing = dirname( $missing ) ) {
 			$made[] = $missing;
 		}
-		wp_mkdir_p( $folder );
+		$this->assertTrue( wp_mkdir_p( $folder ), "Couldn't make {$folder}." );
 		$this->entry_folders = array_merge( $made, $this->entry_folders );
 
 		foreach ( $files as $file ) {
 			$this->written_entry_files[] = $file;
-			file_put_contents( $file, 'img' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$this->assertNotFalse( file_put_contents( $file, 'img' ), "Couldn't write {$file}." ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		}
 
 		return $files;

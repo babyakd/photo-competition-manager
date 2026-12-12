@@ -281,6 +281,7 @@ class Upload_Link_Service_Test extends WP_UnitTestCase {
 		$result = $this->service->send_to_member( $competition_id, $member_id );
 		$this->assertWPError( $result );
 		$this->assertSame( 'send_failed', $result->get_error_code() );
+		$this->assertSame( array(), $this->sent_mail, 'A failed email is not recorded as sent.' );
 	}
 
 	// --- send_by_email ---
