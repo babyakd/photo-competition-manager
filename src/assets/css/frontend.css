@@ -115,6 +115,24 @@
 	color: #b32d2e;
 }
 
+/* A checkbox sits beside its text, and the whole line can be tapped. */
+.photo-comp-form .photo-comp-checkbox {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	min-height: 44px;
+	margin-bottom: 0;
+	font-weight: 400;
+	cursor: pointer;
+}
+
+.photo-comp-form .photo-comp-checkbox input[type="checkbox"] {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	margin: 0;
+}
+
 /* A long email address wraps instead of sticking out of its box on a phone. */
 .photo-comp-form {
 	overflow-wrap: anywhere;

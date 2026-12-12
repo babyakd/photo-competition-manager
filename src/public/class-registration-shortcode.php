@@ -10,6 +10,7 @@ namespace PhotoCompetitionManager\Frontend;
 defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 
 use PhotoCompetitionManager\Repository\Members_Repository;
+use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Competition_Entry;
 use PhotoCompetitionManager\Service\Competition_Labels;
 use PhotoCompetitionManager\Service\Registration;
@@ -141,6 +142,7 @@ class Registration_Shortcode {
 	private function register_from_post( string $email, string $page_url ): string {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Link_Request_Form::handle() checked the nonce.
 		$competition_id = isset( $_POST['competition_id'] ) ? absint( $_POST['competition_id'] ) : 0;
+		$opt_out        = ! empty( $_POST['stop_announcements'] );
 		$honeypot       = isset( $_POST[ self::HONEYPOT ] ) && is_string( $_POST[ self::HONEYPOT ] ) ? trim( sanitize_text_field( wp_unslash( $_POST[ self::HONEYPOT ] ) ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
@@ -151,7 +153,7 @@ class Registration_Shortcode {
 			return $sent;
 		}
 
-		$result = $this->registration()->request( $competition_id, $email, $page_url );
+		$result = $this->registration()->request( $competition_id, $email, $page_url, $opt_out );
 		if ( true === $result ) {
 			return $sent;
 		}
@@ -354,7 +356,14 @@ class Registration_Shortcode {
 					<?php endif; ?>
 					<p>
 						<label for="photo-comp-registration-email-<?php echo esc_attr( (string) $id ); ?>"><?php echo $interclub ? esc_html__( "Club's email address", 'photo-competition-manager' ) : esc_html__( 'Your email address', 'photo-competition-manager' ); ?></label>
-						<input type="email" id="photo-comp-registration-email-<?php echo esc_attr( (string) $id ); ?>" name="member_email" value="<?php echo esc_attr( $value( 'member_email' ) ); ?>" required />
+						<input type="email" id="photo-comp-registration-email-<?php echo esc_attr( (string) $id ); ?>" name="member_email" value="<?php echo esc_attr( $value( 'member_email' ) ); ?>" aria-describedby="photo-comp-registration-email-help-<?php echo esc_attr( (string) $id ); ?>" required />
+						<small id="photo-comp-registration-email-help-<?php echo esc_attr( (string) $id ); ?>"><?php echo esc_html( Announcements::sign_up_notice() ); ?></small>
+					</p>
+					<p>
+						<label class="photo-comp-checkbox">
+							<input type="checkbox" name="stop_announcements" value="1"<?php checked( '' !== $value( 'stop_announcements' ) ); ?> />
+							<span><?php esc_html_e( "Don't email me about future competitions", 'photo-competition-manager' ); ?></span>
+						</label>
 					</p>
 					<p class="photo-comp-registration-hp" aria-hidden="true" style="position: absolute; left: -9999px;">
 						<label for="photo-comp-registration-hp-<?php echo esc_attr( (string) $id ); ?>"><?php esc_html_e( 'Leave this empty', 'photo-competition-manager' ); ?></label>
