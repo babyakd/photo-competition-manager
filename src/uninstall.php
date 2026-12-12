@@ -28,8 +28,6 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
  * @return void
  */
 function photo_competition_manager_uninstall() {
-	global $wpdb;
-
 	// Delete plugin options, transients and cron events first. They need no
 	// tables or files, so a timeout deleting a big uploads folder later
 	// doesn't leave the cleanup cron running against dropped tables.
@@ -45,7 +43,7 @@ function photo_competition_manager_uninstall() {
 	photo_competition_manager_delete_upload_directories();
 
 	// Drop all custom database tables.
-	photo_competition_manager_drop_tables( $wpdb );
+	photo_competition_manager_drop_tables();
 }
 
 /**
@@ -172,34 +170,12 @@ function photo_competition_manager_recursive_delete( $dir ) {
 /**
  * Drop all custom database tables created by the plugin.
  *
- * @param wpdb $wpdb WordPress database instance.
  * @return void
  */
-function photo_competition_manager_drop_tables( $wpdb ) {
-	// List of all custom tables (without prefix).
-	$tables = array(
-		'photocomp_members',
-		'photocomp_competitions',
-		'photocomp_images',
-		'photocomp_votes',
-		'photocomp_upload_tokens',
-		'photocomp_voting_tokens',
-		'photocomp_logs',
-		'photocomp_recorded_results',
-		'photocomp_judges',
-		'photocomp_competition_judges',
-		'photocomp_competition_types',
-		'photocomp_member_types',
-		'photocomp_entrants',
-		'photocomp_registrations',
-	);
+function photo_competition_manager_drop_tables() {
+	require_once __DIR__ . '/includes/Install/class-uninstaller.php';
 
-	// Drop each table.
-	foreach ( $tables as $table ) {
-		$table_name = $wpdb->prefix . $table;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query( "DROP TABLE IF EXISTS {$table_name}" );
-	}
+	\PhotoCompetitionManager\Install\Uninstaller::drop_tables();
 }
 
 /**

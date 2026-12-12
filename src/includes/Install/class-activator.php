@@ -15,6 +15,7 @@ use PhotoCompetitionManager\Repository\Competition_Types_Repository;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Logs_Repository;
+use PhotoCompetitionManager\Repository\Member_Meta;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Recorded_Results_Repository;
 use PhotoCompetitionManager\Repository\Upload_Token_Repository;
@@ -40,7 +41,7 @@ class Activator {
 	/**
 	 * Current data version. Bump it and add a step to maybe_upgrade() to migrate existing data.
 	 */
-	const DB_VERSION = 16;
+	const DB_VERSION = 17;
 
 	/**
 	 * Option holding the installed data version.
@@ -210,6 +211,12 @@ class Activator {
 		// and whether they're a club or a person. After the types step, which
 		// tags members in the old tag table.
 		if ( $installed < 16 && ! self::move_types_onto_members() ) {
+			return;
+		}
+
+		// Per-member settings get their own meta table, so a new one needs no
+		// schema change.
+		if ( $installed < 17 && ! self::add_member_meta_table() ) {
 			return;
 		}
 
@@ -800,6 +807,27 @@ class Activator {
 			&& self::column_exists( $competitions, 'registration_open' )
 			&& self::column_exists( $competitions, 'registration_closes' )
 			&& self::column_exists( $entrants, 'source' );
+	}
+
+	/**
+	 * Add the member meta table.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @return bool False if the table is still missing, so the step runs again.
+	 */
+	private static function add_member_meta_table(): bool {
+		global $wpdb;
+
+		$member_meta = $wpdb->prefix . Member_Meta::TABLE;
+
+		// Requests run upgrades without activating, so add the table here.
+		// Only when it's missing: DDL ends the running transaction.
+		if ( ! self::table_exists( $member_meta ) ) {
+			self::create_tables();
+		}
+
+		return self::table_exists( $member_meta );
 	}
 
 	/**
@@ -1536,6 +1564,20 @@ class Activator {
 			KEY expires_at (expires_at)
 		) {$charset_collate};";
 
+		// Per-member settings that aren't part of who the member is, through
+		// WordPress's metadata API with the meta type `photocomp_member`, so a
+		// new one needs no schema change. Shaped the way core expects a meta table.
+		$member_meta_table = $wpdb->prefix . Member_Meta::TABLE;
+		$member_meta       = "CREATE TABLE {$member_meta_table} (
+			meta_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			photocomp_member_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			meta_key VARCHAR(255) NULL,
+			meta_value LONGTEXT NULL,
+			PRIMARY KEY  (meta_id),
+			KEY photocomp_member_id (photocomp_member_id),
+			KEY meta_key (meta_key(191))
+		) {$charset_collate};";
+
 		return array(
 			$members,
 			$competitions,
@@ -1551,6 +1593,7 @@ class Activator {
 			$member_types,
 			$entrants,
 			$registrations,
+			$member_meta,
 		);
 	}
 }
