@@ -329,6 +329,29 @@ class Registration_Shortcode_Test extends WP_UnitTestCase {
 		$this->assertTrue( $this->is_entrant( 'new@example.com' ) );
 	}
 
+	/**
+	 * Someone signing up needs the next date that matters to them: when they
+	 * can upload, or by when they must.
+	 */
+	public function test_a_competition_shows_when_uploads_open_then_when_they_close(): void {
+		$competitions = new Competitions_Repository();
+		$competitions->update(
+			(int) $this->competition->id,
+			array(
+				'open_date'  => '2030-03-05 12:00:00',
+				'close_date' => '2030-03-20 12:00:00',
+			)
+		);
+		$scheduled = $this->render();
+		$this->assertStringContainsString( 'March 5, 2030', $scheduled );
+		$this->assertStringNotContainsString( 'March 20, 2030', $scheduled );
+
+		$competitions->update( (int) $this->competition->id, array( 'open_date' => '2020-03-05 12:00:00' ) );
+		$uploading = $this->render();
+		$this->assertStringContainsString( 'March 20, 2030', $uploading );
+		$this->assertStringNotContainsString( 'March 5, 2020', $uploading );
+	}
+
 	public function test_a_page_with_several_open_competitions_repeats_no_id(): void {
 		( new Competitions_Repository() )->create(
 			array(
