@@ -13,9 +13,10 @@ use PhotoCompetitionManager\Repository\Members_Repository;
 
 /**
  * A member page link carries a key of the member's ID, when it expires, and a
- * signature over both made with the site's salts. Nothing is stored: the key
- * can't be guessed or edited without the salts, and it stops working after
- * seven days or when the member is deleted.
+ * signature over both and the site's ID made with the site's salts. Nothing is
+ * stored: the key can't be guessed or edited without the salts, it only works
+ * on the site that sent it (sites on a network share the salts), and it stops
+ * working after seven days or when the member is deleted.
  *
  * @since 0.5.0
  */
@@ -147,12 +148,15 @@ class Member_Page_Link {
 	}
 
 	/**
-	 * Sign a key's payload.
+	 * Sign a key's payload for this site.
+	 *
+	 * @since 0.5.0
+	 * @since 0.7.0 Signs the site's ID too.
 	 *
 	 * @param string $payload Member ID and expiry.
 	 * @return string
 	 */
 	private function sign( string $payload ): string {
-		return hash_hmac( 'sha256', 'photocomp-member-page|' . $payload, wp_salt( 'auth' ) );
+		return hash_hmac( 'sha256', 'photocomp-member-page|' . get_current_blog_id() . '|' . $payload, wp_salt( 'auth' ) );
 	}
 }
