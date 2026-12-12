@@ -17,6 +17,7 @@ use PhotoCompetitionManager\Support\Competition_Settings;
 use PhotoCompetitionManager\Support\Link_Request_Form;
 
 use function PhotoCompetitionManager\Support\format_site_date;
+use function PhotoCompetitionManager\Support\utc_time;
 
 /**
  * Shortcode [competition_registration]. Lists every competition open for
@@ -322,11 +323,18 @@ class Registration_Shortcode {
 			?>
 			<section class="photo-comp-registration-competition">
 				<h3><?php echo esc_html( $labels->title_for_everyone( $competition ) ); ?></h3>
-				<?php if ( ! empty( $competition->open_date ) ) : ?>
+				<?php if ( ! empty( $competition->open_date ) && $competition->open_date > utc_time() ) : ?>
 					<p class="photo-comp-registration-dates">
 						<?php
 						/* translators: %s: Date uploads open */
-						echo esc_html( sprintf( __( 'Opens %s', 'photo-competition-manager' ), format_site_date( $competition->open_date ) ) );
+						echo esc_html( sprintf( __( 'Uploads open on %s', 'photo-competition-manager' ), format_site_date( $competition->open_date ) ) );
+						?>
+					</p>
+				<?php elseif ( ! empty( $competition->close_date ) ) : ?>
+					<p class="photo-comp-registration-dates">
+						<?php
+						/* translators: %s: Date uploads close */
+						echo esc_html( sprintf( __( 'Uploads are open and close on %s', 'photo-competition-manager' ), format_site_date( $competition->close_date ) ) );
 						?>
 					</p>
 				<?php endif; ?>
