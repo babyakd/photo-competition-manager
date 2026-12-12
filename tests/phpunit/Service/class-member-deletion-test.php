@@ -200,9 +200,9 @@ class Member_Deletion_Test extends WP_UnitTestCase {
 
 		$this->assertSame( 0, $this->delete( $jane_id ) );
 
-		$this->assertSame( array(), get_metadata( 'photocomp_member', $jane_id ) );
+		$this->assertSame( array(), get_metadata( Member_Meta::TYPE, $jane_id ) );
 		wp_cache_flush();
-		$this->assertSame( array(), get_metadata( 'photocomp_member', $jane_id ) );
+		$this->assertSame( array(), get_metadata( Member_Meta::TYPE, $jane_id ) );
 		$this->assertSame( 'green', $meta->get( $john_id, 'colour' ) );
 	}
 

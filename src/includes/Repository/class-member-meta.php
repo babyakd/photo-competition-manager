@@ -24,6 +24,11 @@ class Member_Meta {
 	const TYPE = 'photocomp_member';
 
 	/**
+	 * Meta table name, without the site's prefix.
+	 */
+	const TABLE = 'photocomp_membermeta';
+
+	/**
 	 * Tell `$wpdb` where the meta table is, for the current site.
 	 *
 	 * Run when the plugin loads, and again whenever the site switches, since
@@ -34,7 +39,7 @@ class Member_Meta {
 	public static function register_table(): void {
 		global $wpdb;
 
-		$wpdb->photocomp_membermeta = $wpdb->prefix . 'photocomp_membermeta';
+		$wpdb->photocomp_membermeta = $wpdb->prefix . self::TABLE;
 	}
 
 	/**

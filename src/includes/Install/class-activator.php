@@ -15,6 +15,7 @@ use PhotoCompetitionManager\Repository\Competition_Types_Repository;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Logs_Repository;
+use PhotoCompetitionManager\Repository\Member_Meta;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Recorded_Results_Repository;
 use PhotoCompetitionManager\Repository\Upload_Token_Repository;
@@ -818,7 +819,7 @@ class Activator {
 	private static function add_member_meta_table(): bool {
 		global $wpdb;
 
-		$member_meta = $wpdb->prefix . 'photocomp_membermeta';
+		$member_meta = $wpdb->prefix . Member_Meta::TABLE;
 
 		// Requests run upgrades without activating, so add the table here.
 		// Only when it's missing: DDL ends the running transaction.
@@ -1566,7 +1567,8 @@ class Activator {
 		// Per-member settings that aren't part of who the member is, through
 		// WordPress's metadata API with the meta type `photocomp_member`, so a
 		// new one needs no schema change. Shaped the way core expects a meta table.
-		$member_meta = "CREATE TABLE {$wpdb->prefix}photocomp_membermeta (
+		$member_meta_table = $wpdb->prefix . Member_Meta::TABLE;
+		$member_meta       = "CREATE TABLE {$member_meta_table} (
 			meta_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			photocomp_member_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			meta_key VARCHAR(255) NULL,

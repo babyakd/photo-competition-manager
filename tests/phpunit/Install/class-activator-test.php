@@ -17,6 +17,7 @@ use PhotoCompetitionManager\Repository\Entrants_Repository;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Judges_Repository;
 use PhotoCompetitionManager\Repository\Logs_Repository;
+use PhotoCompetitionManager\Repository\Member_Meta;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Recorded_Results_Repository;
 use PhotoCompetitionManager\Repository\Upload_Token_Repository;
@@ -974,8 +975,8 @@ class Activator_Test extends WP_UnitTestCase {
 
 		Activator::maybe_upgrade();
 
-		$this->assertNotFalse( update_metadata( 'photocomp_member', $member_id, 'colour', 'blue' ) );
-		$this->assertSame( 'blue', get_metadata( 'photocomp_member', $member_id, 'colour', true ) );
+		$this->assertNotFalse( update_metadata( Member_Meta::TYPE, $member_id, 'colour', 'blue' ) );
+		$this->assertSame( 'blue', get_metadata( Member_Meta::TYPE, $member_id, 'colour', true ) );
 		// Temporary tables don't show up in SHOW TABLES, so the table still
 		// looks missing and the step runs again on the next request.
 		$this->assertSame( 16, (int) get_option( 'photo_comp_db_version' ) );

@@ -70,6 +70,13 @@ class Member_Deletion {
 	private $logs;
 
 	/**
+	 * Member meta.
+	 *
+	 * @var Member_Meta
+	 */
+	private $member_meta;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Entries|null            $entries Entries module.
@@ -82,6 +89,7 @@ class Member_Deletion {
 		$this->voting_tokens = new Voting_Token_Repository();
 		$this->upload_tokens = new Upload_Token_Repository();
 		$this->logs          = new Logs_Repository();
+		$this->member_meta   = new Member_Meta();
 	}
 
 	/**
@@ -123,7 +131,7 @@ class Member_Deletion {
 			! $this->voting_tokens->delete_by_member( $member_id )
 			|| ! $this->upload_tokens->delete_by_member( $member_id )
 			|| false === $this->logs->delete_about_member( $member_id, Members_Repository::email_forms( $member->email ) )
-			|| ! ( new Member_Meta() )->delete_all( $member_id )
+			|| ! $this->member_meta->delete_all( $member_id )
 		) {
 			return new WP_Error( 'db_delete_failed', __( 'Could not delete everything that names the member. Try again.', 'photo-competition-manager' ) );
 		}
