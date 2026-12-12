@@ -166,5 +166,5 @@ An email sent automatically when something happens, such as voting opening in a 
 _Avoid_: Alert
 
 **Announcement**:
-An email telling members about a competition that hasn't opened yet. Unlike requested emails and notifications, a member can stop announcements: from the unsubscribe link in one, or with "Emails about future competitions" on their member page. An admin sees on the Members screen who has stopped them, and can turn them back on only because the member asked. Stopping announcements never stops any other email, so upload links, voting links, results and notifications still arrive. Deactivated members don't get announcements. To members they're "emails about future competitions".
-_Avoid_: Newsletter, reminder
+An email telling members about a competition that hasn't opened yet. Unlike requested emails and notifications, a member can stop announcements: from the unsubscribe link in one, or with "Emails about future competitions" on their member page. An admin sees on the Members screen who has stopped them, and can stop or start them from the member's edit form when the member asks. Stopping announcements never stops any other email, so upload links, voting links, results and notifications still arrive. Deactivated members don't get announcements. To members they're "emails about future competitions"; on the Members screen they're "newsletter emails".
+_Avoid_: Reminder

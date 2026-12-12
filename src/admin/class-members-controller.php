@@ -358,12 +358,11 @@ class Members_Controller {
 			if ( Competition_Archive::settings()['enabled'] ) {
 				$this->members->set_images_public( $member_id, isset( $_POST['member_images_public'] ) );
 			}
-			// The form only offers this for a member who stopped them, and never to stop them: that's the member's choice.
-			if ( isset( $_POST['member_announcements_on'] ) && ! ( new Announcements() )->set( $this->members->find( $member_id ), true ) ) {
+			if ( ! ( new Announcements() )->set( $this->members->find( $member_id ), isset( $_POST['member_announcements_on'] ) ) ) {
 				add_settings_error(
 					'photo_competition_members',
 					'announcements_not_saved',
-					__( "The member's emails about future competitions couldn't be turned back on. Their other details were saved. Please try again.", 'photo-competition-manager' ),
+					__( "The member's newsletter choice couldn't be saved. Their other details were saved. Please try again.", 'photo-competition-manager' ),
 					'error'
 				);
 			} else {

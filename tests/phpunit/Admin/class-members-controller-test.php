@@ -351,20 +351,22 @@ class Members_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( '1', $this->members->find( $id )->images_public );
 	}
 
-	public function test_an_admin_can_turn_announcements_back_on_for_a_member_who_stopped_them(): void {
+	public function test_an_admin_can_stop_announcements_for_a_member_and_start_them_again(): void {
 		$id            = $this->create_member( array( 'name' => 'Ada' ) );
 		$member        = $this->members->find( $id );
 		$announcements = new Announcements();
-		$announcements->set( $member, false );
+
+		$this->save_edit_form( $id, array( 'member_announcements_on' => '1' ) );
+		$this->assertTrue( $announcements->may_send( $member ), 'saving the form with the box left ticked stops nothing' );
 
 		$this->save_edit_form( $id, array() );
-		$this->assertFalse( $announcements->may_send( $member ), 'saving the form for another reason keeps the choice' );
+		$this->assertFalse( $announcements->may_send( $member ) );
 
 		$this->save_edit_form( $id, array( 'member_announcements_on' => '1' ) );
 		$this->assertTrue( $announcements->may_send( $member ) );
 	}
 
-	public function test_the_admin_is_told_when_announcements_couldnt_be_turned_back_on(): void {
+	public function test_the_admin_is_told_when_the_announcements_choice_couldnt_be_saved(): void {
 		$id = $this->create_member( array( 'name' => 'Ada' ) );
 		( new Announcements() )->set( $this->members->find( $id ), false );
 		add_filter( 'update_photocomp_member_metadata', '__return_false' );

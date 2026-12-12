@@ -458,7 +458,7 @@ class Members_Controller_Render_Test extends Admin_Controller_Test_Case {
 		$ann = $this->seed_member( 'Ann Murphy', 'ann@example.com' );
 		$this->seed_member( 'Bob Baker', 'bob@example.com' );
 		( new Announcements() )->set( $this->members->find( $ann ), false );
-		$marked = '//tbody/tr[contains(., "No emails about future competitions")]';
+		$marked = '//tbody/tr[contains(., "Unsubscribed from newsletter emails")]';
 
 		$everyone = $this->render_normalized();
 		$this->assertSame( 2, $this->count_matching( $everyone, '//tbody/tr' ) );
@@ -470,14 +470,14 @@ class Members_Controller_Render_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( 1, $this->count_matching( $stopped, $marked . '/td[.="Ann Murphy"]' ) );
 	}
 
-	public function test_the_edit_form_offers_to_turn_announcements_back_on_only_for_a_member_who_stopped_them(): void {
+	public function test_the_edit_form_shows_whether_a_member_gets_announcements(): void {
 		$ann  = $this->seed_member( 'Ann Murphy', 'ann@example.com' );
-		$box  = '//input[@type="checkbox"][@name="member_announcements_on"][not(@checked)]';
+		$box  = '//input[@type="checkbox"][@name="member_announcements_on"]';
 		$_GET = array( 'member_action' => 'edit', 'member' => $ann );
 
-		$this->assertSame( 0, $this->count_matching( $this->render_normalized(), $box ) );
+		$this->assertSame( 1, $this->count_matching( $this->render_normalized(), $box . '[@checked]' ) );
 
 		( new Announcements() )->set( $this->members->find( $ann ), false );
-		$this->assertSame( 1, $this->count_matching( $this->render_normalized(), $box ) );
+		$this->assertSame( 1, $this->count_matching( $this->render_normalized(), $box . '[not(@checked)]' ) );
 	}
 }

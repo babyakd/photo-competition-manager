@@ -88,7 +88,7 @@ foreach ( $data['rows'] as $member_row ) {
 	echo '<td>' . esc_html( $member_row->name ) . '</td>';
 	echo '<td>' . esc_html( $member_row->email );
 	if ( $member_row->stopped ) {
-		echo '<br /><span class="description">' . esc_html__( 'No emails about future competitions', 'photo-competition-manager' ) . '</span>';
+		echo '<br /><span class="description">' . esc_html__( 'Unsubscribed from newsletter emails', 'photo-competition-manager' ) . '</span>';
 	}
 	echo '</td>';
 	echo '<td>' . esc_html( $member_row->grade_label ) . '</td>';

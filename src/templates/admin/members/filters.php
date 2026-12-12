@@ -47,8 +47,8 @@ if ( $data['type_options'] ) {
 }
 
 echo '<select name="announcements" style="margin-right: 10px;">';
-echo '<option value="">' . esc_html__( 'Emails about future competitions: on or off', 'photo-competition-manager' ) . '</option>';
-echo '<option value="stopped"' . selected( $data['only_stopped'], true, false ) . '>' . esc_html__( 'Emails about future competitions: off', 'photo-competition-manager' ) . '</option>';
+echo '<option value="">' . esc_html__( 'Newsletter emails: all', 'photo-competition-manager' ) . '</option>';
+echo '<option value="stopped"' . selected( $data['only_stopped'], true, false ) . '>' . esc_html__( 'Newsletter emails: unsubscribed', 'photo-competition-manager' ) . '</option>';
 echo '</select>';
 
 echo '<button type="submit" class="button">' . esc_html__( 'Filter', 'photo-competition-manager' ) . '</button>';

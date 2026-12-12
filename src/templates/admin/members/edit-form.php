@@ -74,16 +74,13 @@ if ( ! empty( $data['archive_on'] ) ) {
 	echo '<p class="description">' . esc_html__( 'Members can change this themselves, and hide single images, on their entries page.', 'photo-competition-manager' ) . '</p>';
 }
 
-if ( $data['stopped'] ) {
-	echo '<p>' . esc_html__( 'This member has stopped emails about future competitions.', 'photo-competition-manager' ) . '</p>';
-	echo '<p>';
-	echo '<label>';
-	echo '<input type="checkbox" name="member_announcements_on" value="1" /> ';
-	echo esc_html__( 'They asked to get them again: turn them back on', 'photo-competition-manager' );
-	echo '</label>';
-	echo '</p>';
-	echo '<p class="description">' . esc_html__( 'Only tick this if the member has asked you to. They can also do it themselves on their entries page.', 'photo-competition-manager' ) . '</p>';
-}
+echo '<p>';
+echo '<label>';
+echo '<input type="checkbox" name="member_announcements_on" value="1"' . checked( ! $data['stopped'], true, false ) . ' /> ';
+echo esc_html__( 'Subscribe to newsletter emails', 'photo-competition-manager' );
+echo '</label>';
+echo '</p>';
+echo '<p class="description">' . esc_html__( 'Emails about competitions that haven\'t opened yet. Only change this if the member asks you to. Upload links, voting links and results are sent either way.', 'photo-competition-manager' ) . '</p>';
 
 if ( $data['type_options'] ) {
 	echo '<p>';
