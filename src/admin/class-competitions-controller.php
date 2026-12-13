@@ -666,6 +666,10 @@ class Competitions_Controller {
 
 			$settings['voting']['password'] = $hashed_password;
 			$settings['voting']['ui_type']  = $voting_ui_type;
+
+			// Only a competition's form has this checkbox, not its type's.
+			$settings['slideshow']['show_authors'] = '1' === $this->get_post_string( 'slideshow_show_authors' );
+
 			$settings['urls']               = array(
 				'upload_page' => sanitize_url( $this->get_post_string( 'upload_page_url', '' ) ),
 				'voting_page' => sanitize_url( $this->get_post_string( 'voting_page_url', '' ) ),
@@ -1311,6 +1315,7 @@ class Competitions_Controller {
 				'voting_ui_type'      => $voting_ui_type,
 				'score_matrix_text'   => implode( ', ', $voting['score_matrix'] ),
 				'progress_meter_type' => $progress_meter_type,
+				'show_authors'        => ! empty( $slideshow['show_authors'] ),
 				'urls'                => $urls,
 				'share_hash'          => $competition->share_hash ?? '',
 				'share_url'           => Competition_Settings::share_url( $competition ),

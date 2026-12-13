@@ -171,6 +171,7 @@ Admins can upload or replace images for any member directly from the dashboard.
   - Auto-advance timer (default 10 seconds; configurable).
   - Manual controls: pause, next, previous, repeat.
 - Designed for projection during in-person meetings.
+- **Score slideshow**: once every category is done, Voting Controls has one **Show scores** button for the whole competition. It plays every category in run order, grade by grade in the results page's order, with each image's category, grade and total score, using the slideshow duration. It starts again after the last image until Escape is pressed or full screen is left. No positions and no judges' scores. The server refuses its slides until voting has closed in every category with entries. A competition's Settings tab has **Show authors on the score slideshow**, on by default: the member's name, or the club's only in an interclub competition, never the photographer's.
 
 ### 4.6 Email Notifications
 - Automated reminders via `wp_mail`:

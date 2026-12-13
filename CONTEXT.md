@@ -132,6 +132,10 @@ A member's vote on their own entry. Members vote on their own entries like any o
 The sum of an entry's votes. An entry with no votes has a total score of 0. It's worked out from the current votes until it's recorded, when results are published or, if they never were, when the competition closes.
 _Avoid_: Score (alone), points
 
+**Score slideshow**:
+The slideshow an organiser plays from Voting Controls once every category is done, to announce results in the room: every image with its total score, category by category and grade by grade, in run order, over and over until it's stopped. It never shows positions or a judge's scores. Its scores are refused until voting has closed in every category with entries. It names each image's member, or only the club in an interclub competition, unless the competition's **Show authors on the score slideshow** setting is off. It's a competition setting, not one a type holds, and it's on by default.
+_Avoid_: Results slideshow
+
 **Ungraded entry**:
 An entry whose member has no grade from the club's list, or no longer exists. It is a data error: only admins see it, so they can fix it, and it has no position in anything members see. In recorded results, an entry whose member was deleted after recording isn't ungraded: it's a former member's.
 

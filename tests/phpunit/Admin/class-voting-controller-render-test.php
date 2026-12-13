@@ -413,6 +413,51 @@ class Voting_Controller_Render_Test extends Admin_Controller_Test_Case {
 	}
 
 	/**
+	 * One Show scores button covers the whole competition, and it's only
+	 * there once every category is done.
+	 */
+	public function test_render_offers_show_scores_only_once_every_category_is_done(): void {
+		$comp_id = $this->seed_competition(
+			array(
+				array(
+					'slug'  => 'colour',
+					'label' => 'Colour',
+				),
+				array(
+					'slug'  => 'mono',
+					'label' => 'Mono',
+				),
+			)
+		);
+		Entry_Fixtures::insert_scored_entry( $comp_id, 'colour', 'Ada', 'beginner', array( 9 ) );
+		Entry_Fixtures::insert_scored_entry( $comp_id, 'mono', 'Grace', 'beginner', array( 8 ) );
+
+		$buttons = array();
+		foreach ( array( Competition_Workflow::STAGE_VOTING, Competition_Workflow::STAGE_CRITIQUE, Competition_Workflow::STAGE_DONE ) as $mono ) {
+			$this->competitions->save_workflow(
+				$comp_id,
+				array(
+					'uploads_closed' => true,
+					'stages'         => array(
+						'colour' => Competition_Workflow::STAGE_DONE,
+						'mono'   => $mono,
+					),
+				)
+			);
+			$buttons[ $mono ] = $this->count_matching( $this->render_html(), '//button[normalize-space() = "Show scores"]' );
+		}
+
+		$this->assertSame(
+			array(
+				Competition_Workflow::STAGE_VOTING   => 0,
+				Competition_Workflow::STAGE_CRITIQUE => 0,
+				Competition_Workflow::STAGE_DONE     => 1,
+			),
+			$buttons
+		);
+	}
+
+	/**
 	 * Uploads can't reopen once a category's voting has started, so Reopen is
 	 * disabled with the reason.
 	 */
