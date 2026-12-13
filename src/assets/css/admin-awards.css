@@ -232,7 +232,7 @@ button.photo-comp-awards-open {
 	cursor: pointer;
 }
 
-.photo-comp-awards-choice:hover:not(:disabled) {
+.photo-comp-awards-choice:hover:not(:disabled, [aria-pressed="true"], .is-saving) {
 	background: #f0f0f1;
 }
 
