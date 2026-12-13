@@ -863,7 +863,7 @@ class Competition_Workflow {
 
 		// An award whose image is gone or disqualified can't be taken away on the Awards page, so it doesn't count.
 		if ( $state['awards'] && array_intersect_key( $state['awards'], ( new Awards( $this->ranking(), $this ) )->grades( $competition ) ) ) {
-			return new WP_Error( 'awards_given', __( 'Awards have been given, so they can be renamed or reordered, but not added or removed. To change how many there are, take away the ones given on the Awards page first.', 'photo-competition-manager' ) );
+			return new WP_Error( 'awards_given', __( 'Awards have been given, so they can be renamed or reordered, but not added or removed. To change how many there are, take away the ones given on the Awards page first. If correcting a member\'s grade left two images in a grade with the same award, it shows as empty there: give it to any image there, then take it away.', 'photo-competition-manager' ) );
 		}
 
 		return true;
