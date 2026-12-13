@@ -994,6 +994,18 @@ class Activator_Test extends WP_UnitTestCase {
 		$this->assertSame( 17, (int) get_option( 'photo_comp_db_version' ) );
 	}
 
+	public function test_upgrade_to_17_deletes_originals_zips_that_cancelled_downloads_left_in_uploads(): void {
+		// The web server may serve uploads, and the old ZIP's name was easy to guess.
+		$folder = wp_upload_dir()['basedir'] . '/photo-competition-manager-temp';
+		$this->assertTrue( wp_mkdir_p( $folder ) );
+		$this->assertNotFalse( file_put_contents( $folder . '/originals-spring-show.zip', 'zip' ) );
+		update_option( 'photo_comp_db_version', 16 );
+
+		Activator::maybe_upgrade();
+
+		$this->assertDirectoryDoesNotExist( $folder );
+	}
+
 	public function test_upgrade_to_13_keeps_a_clubs_results_public(): void {
 		delete_option( Public_Results::OPTION );
 		( new Competitions_Repository() )->create(

@@ -510,19 +510,14 @@ class Export_Screen {
 			wp_die( esc_html( $zip_path->get_error_message() ) );
 		}
 
-		$zip_filename = basename( $zip_path );
-
 		// Send the ZIP file to the browser.
 		header( 'Content-Type: application/zip' );
-		header( 'Content-Disposition: attachment; filename=' . $zip_filename );
+		header( 'Content-Disposition: attachment; filename=' . $this->originals_zip_name( $competition_id ) );
 		header( 'Content-Length: ' . filesize( $zip_path ) );
 
 		// Streamed, since a ZIP of full-size originals can be bigger than PHP's memory limit.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
 		$sent = readfile( $zip_path );
-
-		// Clean up temporary ZIP file.
-		wp_delete_file( $zip_path );
 
 		// Originals WordPress won't delete keep their IDs and are logged, so a retry picks them up.
 		if ( $delete_after_export && false !== $sent ) {
@@ -534,28 +529,39 @@ class Export_Screen {
 	}
 
 	/**
+	 * The name the originals ZIP downloads as.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param int $competition_id Competition ID.
+	 * @return string File name.
+	 */
+	private function originals_zip_name( int $competition_id ): string {
+		$competition = $this->competitions_repository->find( $competition_id );
+
+		return 'originals-' . ( $competition ? $competition->slug : $competition_id ) . '.zip';
+	}
+
+	/**
 	 * Build a ZIP of a competition's originals at the size they were uploaded.
 	 *
 	 * @since 0.4.0
 	 *
-	 * @param int                $competition_id Competition ID, for the ZIP's name.
+	 * @param int                $competition_id Competition ID, which starts the temporary file's name.
 	 * @param array<int, string> $originals      Original file paths, from Entries::originals().
-	 * @return string|WP_Error Path of the ZIP file, which the caller deletes.
+	 * @return string|WP_Error Path of the ZIP file, deleted when the request ends.
 	 */
 	public function build_originals_zip( int $competition_id, array $originals ) {
-		$competition  = $this->competitions_repository->find( $competition_id );
-		$zip_filename = 'originals-' . ( $competition ? $competition->slug : $competition_id ) . '.zip';
+		// Outside uploads, which the web server may serve, and under a random name.
+		$zip_path = wp_tempnam( $this->originals_zip_name( $competition_id ) );
 
-		// Create temporary directory for the zip file.
-		$upload_dir = wp_upload_dir();
-		$temp_dir   = trailingslashit( $upload_dir['basedir'] ) . 'photo-competition-manager-temp';
-
-		if ( ! file_exists( $temp_dir ) ) {
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
-			wp_mkdir_p( $temp_dir );
-		}
-
-		$zip_path = trailingslashit( $temp_dir ) . $zip_filename;
+		// However the request ends: after the download, a cancelled one, a timeout or a fatal error.
+		add_action(
+			'shutdown',
+			static function () use ( $zip_path ) {
+				wp_delete_file( $zip_path );
+			}
+		);
 
 		// Create ZIP archive.
 		$zip = new \ZipArchive();
@@ -575,7 +581,6 @@ class Export_Screen {
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- false is handled below.
 			if ( ! @$zip->addFile( $file_path, $name ) ) {
 				$zip->close();
-				wp_delete_file( $zip_path );
 				return new WP_Error( 'zip_failed', __( 'Could not create ZIP file.', 'photo-competition-manager' ) );
 			}
 		}
@@ -583,7 +588,6 @@ class Export_Screen {
 		// The files are only read here, so this is where a vanished or unreadable original shows up.
 		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- false is handled below.
 		if ( ! @$zip->close() ) {
-			wp_delete_file( $zip_path );
 			return new WP_Error( 'zip_failed', __( 'Could not create ZIP file.', 'photo-competition-manager' ) );
 		}
 
