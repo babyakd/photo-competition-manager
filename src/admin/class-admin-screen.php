@@ -110,6 +110,13 @@ class Admin_Screen {
 	private $logs_controller;
 
 	/**
+	 * Send newsletter controller.
+	 *
+	 * @var Announcements_Controller
+	 */
+	private $announcements_controller;
+
+	/**
 	 * Email job controller.
 	 *
 	 * @var Email_Job_Controller
@@ -146,6 +153,7 @@ class Admin_Screen {
 		$this->setup_wizard_controller     = new Setup_Wizard_Controller();
 		$this->email_templates_controller  = new Email_Templates_Controller();
 		$this->logs_controller             = new Logs_Controller( $deps->logs, $deps->competitions );
+		$this->announcements_controller    = new Announcements_Controller( $deps->competitions, $deps->members, $deps->email_job_manager );
 		$this->email_job_controller        = new Email_Job_Controller( $deps->email_job_manager, $deps->competitions );
 	}
 
@@ -172,6 +180,7 @@ class Admin_Screen {
 		$this->setup_wizard_controller->register();
 		$this->email_templates_controller->register();
 		$this->logs_controller->register();
+		$this->announcements_controller->register();
 		$this->email_job_controller->register();
 	}
 
@@ -206,6 +215,15 @@ class Admin_Screen {
 			'manage_photo_competitions',
 			'photo-competition-manager-members',
 			array( $this->members_controller, 'render' )
+		);
+
+		add_submenu_page(
+			'photo-competition-manager',
+			__( 'Send newsletter', 'photo-competition-manager' ),
+			__( 'Send newsletter', 'photo-competition-manager' ),
+			'manage_photo_competitions',
+			Announcements_Controller::PAGE,
+			array( $this->announcements_controller, 'render' )
 		);
 
 		add_submenu_page(

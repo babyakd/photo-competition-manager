@@ -1077,6 +1077,46 @@ class Competition_Workflow {
 	}
 
 	/**
+	 * The last time the competition was announced to members.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @return array{at: string, job_id: string, count: int, earlier: array<int, array{at: string, count: int}>}|null
+	 *         When (UTC), the email job, how many members it was for and the sends before it, or null when it hasn't been.
+	 */
+	public function announced( object $competition ): ?array {
+		return $this->state( $competition )['announced'];
+	}
+
+	/**
+	 * Record that an announcement of the competition was queued.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param int    $competition_id Competition ID.
+	 * @param string $job_id         Email job ID.
+	 * @param int    $count          How many members it's for.
+	 * @param array  $earlier        The sends before it: when (UTC) and to how many members, oldest first.
+	 * @return true|WP_Error
+	 */
+	public function record_announced( int $competition_id, string $job_id, int $count, array $earlier ) {
+		return $this->transition(
+			$competition_id,
+			fn() => true,
+			function ( array $state ) use ( $job_id, $count, $earlier ) {
+				$state['announced'] = array(
+					'at'      => utc_time(),
+					'job_id'  => $job_id,
+					'count'   => $count,
+					'earlier' => $earlier,
+				);
+				return $state;
+			}
+		);
+	}
+
+	/**
 	 * When a category's voting links were emailed to its voters, in UTC.
 	 *
 	 * @since 0.5.0
@@ -1502,7 +1542,7 @@ class Competition_Workflow {
 	 * Read the stored workflow, filling in a new competition's empty state.
 	 *
 	 * @param object $competition Competition row.
-	 * @return array{uploads_closed: bool, results_published: bool, stages: array<string, string>, links_sent: array<string, string>, upload_links_sent_on_open: string|null, finalised: bool, run: array<string, array<int, int>>, left_out: int[]}
+	 * @return array{uploads_closed: bool, results_published: bool, stages: array<string, string>, links_sent: array<string, string>, upload_links_sent_on_open: string|null, announced: array{at: string, job_id: string, count: int, earlier: array<int, array{at: string, count: int}>}|null, finalised: bool, run: array<string, array<int, int>>, left_out: int[]}
 	 */
 	private function state( object $competition ): array {
 		$stored = json_decode( (string) ( $competition->workflow ?? '' ), true );
@@ -1538,6 +1578,7 @@ class Competition_Workflow {
 			'stages'                    => $stages,
 			'links_sent'                => $links_sent,
 			'upload_links_sent_on_open' => is_string( $stored['upload_links_sent_on_open'] ?? null ) ? $stored['upload_links_sent_on_open'] : null,
+			'announced'                 => is_array( $stored['announced'] ?? null ) ? $stored['announced'] : null,
 			'finalised'                 => $finalised,
 			'run'                       => $run,
 			'left_out'                  => $left_out,

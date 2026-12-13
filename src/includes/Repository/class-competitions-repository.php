@@ -75,6 +75,20 @@ class Competitions_Repository extends Abstract_Repository {
 	}
 
 	/**
+	 * Fetch competitions that haven't closed, the soonest to open first.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @return array<int, object>
+	 */
+	public function all_unclosed_by_open_date(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- unclosed_condition() is prepared.
+		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE ' . $this->unclosed_condition() . ' ORDER BY open_date ASC, created_at DESC', $this->table() ) );
+	}
+
+	/**
 	 * WHERE clause for competitions that haven't closed: not archived, and
 	 * no close date or one still to come.
 	 *

@@ -81,7 +81,7 @@ class Results_Table_Render_Test extends WP_UnitTestCase {
 			 */
 			public $sent_tags = array();
 
-			public function send( string $kind, object $member, ?object $competition, array $tags ) {
+			public function send( string $kind, object $member, ?object $competition, array $tags, array $headers = array() ) {
 				$this->sent_tags[] = $tags;
 				return 'sent';
 			}

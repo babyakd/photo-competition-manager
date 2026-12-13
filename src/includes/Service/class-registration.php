@@ -199,15 +199,7 @@ class Registration {
 	 * @return object[] Competition rows.
 	 */
 	public function open_competitions(): array {
-		$open = array_values( array_filter( $this->competitions->all_unclosed(), array( $this, 'is_open' ) ) );
-		usort(
-			$open,
-			function ( $a, $b ) {
-				return strcmp( (string) $a->open_date, (string) $b->open_date );
-			}
-		);
-
-		return $open;
+		return array_values( array_filter( $this->competitions->all_unclosed_by_open_date(), array( $this, 'is_open' ) ) );
 	}
 
 	/**

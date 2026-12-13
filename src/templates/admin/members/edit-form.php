@@ -8,8 +8,9 @@
  * the grades), $data['members_url'] (string), $data['type_options'] (array<int,string>
  * of type ID => name; empty unless the club has several types),
  * $data['member_type'] (int|null: the member's type ID),
- * $data['archive_on'] (bool: whether past competitions are on) and
- * $data['stopped'] (bool: whether the member stopped emails about future competitions).
+ * $data['archive_on'] (bool: whether past competitions are on),
+ * $data['stopped'] (bool: whether the member stopped emails about future competitions) and
+ * $data['newsletter_url'] (string: the page those emails are sent from).
  *
  * Pure function of $data — reaches into no controller/trait state.
  *
@@ -80,7 +81,14 @@ echo '<input type="checkbox" name="member_announcements_on" value="1"' . checked
 echo esc_html__( 'Subscribe to newsletter emails', 'photo-competition-manager' );
 echo '</label>';
 echo '</p>';
-echo '<p class="description">' . esc_html__( 'Emails about competitions that haven\'t opened yet. Only change this if the member asks you to. Upload links, voting links and results are sent either way.', 'photo-competition-manager' ) . '</p>';
+echo '<p class="description">' . wp_kses(
+	sprintf(
+		/* translators: %s: link to the Send newsletter page */
+		__( 'Sent by an organiser from Competitions → %s, to tell members about a competition before it opens. Only change this if the member asks you to. Upload links, voting links and results are sent either way.', 'photo-competition-manager' ),
+		'<a href="' . esc_url( $data['newsletter_url'] ) . '">' . esc_html__( 'Send newsletter', 'photo-competition-manager' ) . '</a>'
+	),
+	array( 'a' => array( 'href' => array() ) )
+) . '</p>';
 
 if ( $data['type_options'] ) {
 	echo '<p>';

@@ -50,14 +50,65 @@ class Email_Service {
 	 * is switched off is skipped. A requested email always sends.
 	 *
 	 * @since 0.4.0
+	 * @since 0.7.0 Takes extra headers.
 	 *
 	 * @param string                $kind        Kind key, from Email_Kinds.
 	 * @param object                $member      Member row.
 	 * @param object|null           $competition Competition row, if the email is about one.
 	 * @param array<string, string> $tags        Values for the kind's own merge tags, all of them.
+	 * @param string[]              $headers     Headers to add, as wp_mail() takes them.
 	 * @return string|WP_Error 'sent', 'skipped', or why it wasn't sent.
 	 */
-	public function send( string $kind, object $member, ?object $competition, array $tags ) {
+	public function send( string $kind, object $member, ?object $competition, array $tags, array $headers = array() ) {
+		$error = $this->check_tags( $kind, $tags );
+		if ( $error ) {
+			return $error;
+		}
+
+		if ( ! $this->is_template_enabled( $kind ) ) {
+			return 'skipped';
+		}
+
+		$email = $this->build( $kind, $member, $competition, $tags );
+		$sent  = $this->send_mail( $member->email, $email['subject'], $email['message'], array_merge( array( 'Content-Type: text/html; charset=UTF-8' ), $headers ) );
+
+		if ( ! $sent ) {
+			return new WP_Error( 'send_failed', __( 'Failed to send email.', 'photo-competition-manager' ) );
+		}
+
+		$this->event_logger->log_email_sent(
+			$competition ? (int) $competition->id : null,
+			$kind,
+			self::name_of( $member ),
+			array( 'email' => $member->email )
+		);
+
+		return 'sent';
+	}
+
+	/**
+	 * One kind of email as a member would get it, without sending it.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param string                $kind        Kind key, from Email_Kinds.
+	 * @param object                $member      Member row.
+	 * @param object|null           $competition Competition row, if the email is about one.
+	 * @param array<string, string> $tags        Values for the kind's own merge tags, all of them.
+	 * @return array{subject: string, message: string}|WP_Error The plain-text subject and the HTML message, or why there isn't one.
+	 */
+	public function compose( string $kind, object $member, ?object $competition, array $tags ) {
+		return $this->check_tags( $kind, $tags ) ?? $this->build( $kind, $member, $competition, $tags );
+	}
+
+	/**
+	 * Check that a kind of email exists and is given all of its own merge tags, and no others.
+	 *
+	 * @param string                $kind Kind key.
+	 * @param array<string, string> $tags Values for the kind's own merge tags.
+	 * @return WP_Error|null What's wrong, or null.
+	 */
+	private function check_tags( string $kind, array $tags ): ?WP_Error {
 		$definition = Email_Kinds::get( $kind );
 		if ( ! $definition ) {
 			return new WP_Error( 'unknown_email_kind', sprintf( 'Unknown email kind "%s"', $kind ) );
@@ -71,25 +122,33 @@ class Email_Service {
 			);
 		}
 
-		if ( ! $this->is_template_enabled( $kind ) ) {
-			return 'skipped';
-		}
+		return null;
+	}
 
-		$template    = $this->get_template( $kind );
-		$member_name = '' !== (string) ( $member->name ?? '' ) ? (string) $member->name : (string) $member->email;
-		$values      = array(
-			'{member_name}'       => $member_name,
+	/**
+	 * Build the email from its template, once its kind and tags are checked.
+	 *
+	 * @param string                $kind        Kind key.
+	 * @param object                $member      Member row.
+	 * @param object|null           $competition Competition row, if the email is about one.
+	 * @param array<string, string> $tags        Values for the kind's own merge tags.
+	 * @return array{subject: string, message: string}
+	 */
+	private function build( string $kind, object $member, ?object $competition, array $tags ): array {
+		$template  = $this->get_template( $kind );
+		$values    = array(
+			'{member_name}'       => self::name_of( $member ),
 			'{competition_title}' => $competition ? $this->labels->title_for( $competition, $member ) : '',
 			'{site_name}'         => site_name(),
 		) + $tags;
-		$types       = wp_list_pluck( Email_Kinds::tags( $kind ), 'type' );
-		$html_tags   = array_keys( $types, 'html', true );
+		$types     = wp_list_pluck( Email_Kinds::tags( $kind ), 'type' );
+		$html_tags = array_keys( $types, 'html', true );
 
 		// Tags are filled in after wpautop(), so an HTML value isn't reformatted.
 		// An HTML value can't go inside a paragraph, so the paragraph an HTML tag
 		// is in is split around it, and dropped when the tag is all it holds.
 		// One with other markup is left alone, rather than split through it.
-		$body = $this->sendable_body( $this->with_replacing_tags( $kind, $template['body'] ) );
+		$body = $this->with_required_tags( $kind, $this->sendable_body( $this->with_replacing_tags( $kind, $template['body'] ) ) );
 		foreach ( $html_tags as $tag ) {
 			$body = preg_replace_callback(
 				'#<p(\s[^>]*)?>([^<]*)' . preg_quote( $tag, '#' ) . '([^<]*)</p>#',
@@ -105,28 +164,32 @@ class Email_Service {
 		foreach ( $values as $tag => $value ) {
 			if ( 'html' === $types[ $tag ] ) {
 				$filled[ $tag ] = $value;
+			} elseif ( 'link' === $types[ $tag ] ) {
+				$filled[ $tag ] = esc_url( $value );
+				// The editor's link button puts http:// in front of a tag, which has its own.
+				$body = str_replace( array( 'http://' . $tag, 'https://' . $tag ), $tag, $body );
 			} else {
-				$filled[ $tag ] = 'link' === $types[ $tag ] ? esc_url( $value ) : esc_html( $value );
+				$filled[ $tag ] = esc_html( $value );
 			}
 		}
 
 		$subject = $this->replace_merge_tags( $template['subject'], array_diff_key( $values, array_flip( $html_tags ) ) );
 		$message = $this->wrap_html_email( $this->replace_merge_tags( $body, $filled ) );
 
-		$sent = $this->send_mail( $member->email, $this->prefix_subject( $subject ), $message, array( 'Content-Type: text/html; charset=UTF-8' ) );
-
-		if ( ! $sent ) {
-			return new WP_Error( 'send_failed', __( 'Failed to send email.', 'photo-competition-manager' ) );
-		}
-
-		$this->event_logger->log_email_sent(
-			$competition ? (int) $competition->id : null,
-			$kind,
-			$member_name,
-			array( 'email' => $member->email )
+		return array(
+			'subject' => $this->prefix_subject( $subject ),
+			'message' => $message,
 		);
+	}
 
-		return 'sent';
+	/**
+	 * What an email calls a member: their name, or their address without one.
+	 *
+	 * @param object $member Member row.
+	 * @return string
+	 */
+	private static function name_of( object $member ): string {
+		return '' !== (string) ( $member->name ?? '' ) ? (string) $member->name : (string) $member->email;
 	}
 
 	/**
@@ -229,6 +292,26 @@ class Email_Service {
 			}
 			$body = $count ? $replaced : $body . "\n\n" . $tag;
 			$body = strtr( $body, $definition['rewords'] ?? array() );
+		}
+
+		return $body;
+	}
+
+	/**
+	 * A body with the paragraph for each tag its kind always needs put at
+	 * the end, where an admin has deleted the tag.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param string $kind Email kind.
+	 * @param string $body Body, as sendable_body() returns it.
+	 * @return string
+	 */
+	private function with_required_tags( string $kind, string $body ): string {
+		foreach ( Email_Kinds::tags( $kind ) as $tag => $definition ) {
+			if ( ! empty( $definition['required'] ) && false === strpos( $body, $tag ) ) {
+				$body .= "\n" . $definition['required'];
+			}
 		}
 
 		return $body;
