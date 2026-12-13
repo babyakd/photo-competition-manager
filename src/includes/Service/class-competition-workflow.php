@@ -814,7 +814,7 @@ class Competition_Workflow {
 	 * @since 0.7.0
 	 *
 	 * @param object $competition Competition row.
-	 * @return array<int, string> Entry ID => one of Awards::AWARDS.
+	 * @return array<int, string> Entry ID => award ID.
 	 */
 	public function awards( object $competition ): array {
 		return Awards::enabled( $competition ) ? $this->state( $competition )['awards'] : array();
@@ -876,7 +876,7 @@ class Competition_Workflow {
 	 * @since 0.7.0
 	 *
 	 * @param int                       $competition_id Competition ID.
-	 * @param array<int, string|null>   $changes        Entry ID => one of Awards::AWARDS, or null for none.
+	 * @param array<int, string|null>   $changes        Entry ID => award ID, or null for none.
 	 * @param array<int, string>        $before         The awards() the changes were worked out from. If another request has
 	 *                                                  changed them since, two entries could end up with one award.
 	 * @param bool                      $regraded       Whether an image has moved into or out of their grade since the awards were locked.
@@ -1764,6 +1764,9 @@ class Competition_Workflow {
 				: array();
 		}
 
+		// An award no longer on the competition's list counts as not given.
+		$names = Awards::names( $competition );
+
 		// Only a finalised competition left anyone out.
 		$left_out = $finalised && is_array( $stored['left_out'] ?? null ) ? array_values( array_filter( $stored['left_out'], 'is_int' ) ) : array();
 
@@ -1777,7 +1780,7 @@ class Competition_Workflow {
 			'finalised'                 => $finalised,
 			'run'                       => $run,
 			'left_out'                  => $left_out,
-			'awards'                    => array_filter( is_array( $stored['awards'] ?? null ) ? $stored['awards'] : array(), fn( $award ) => in_array( $award, Awards::AWARDS, true ) ),
+			'awards'                    => array_filter( is_array( $stored['awards'] ?? null ) ? $stored['awards'] : array(), fn( $award ) => isset( $names[ $award ] ) ),
 			// Published results lock the awards for good: hiding them saves this as true.
 			'awards_locked'             => ! empty( $stored['awards_locked'] ) || ! empty( $stored['results_published'] ),
 			'awards_grades'             => is_array( $stored['awards_grades'] ?? null ) ? $stored['awards_grades'] : array(),
