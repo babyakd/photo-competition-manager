@@ -12,7 +12,9 @@ use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Entrants_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Registrations_Repository;
+use PhotoCompetitionManager\Service\Announcements;
 use PhotoCompetitionManager\Service\Registration;
+use PhotoCompetitionManager\Service\Unsubscribe_Link;
 use PhotoCompetitionManager\Tests\Type_Fixtures;
 use WP_UnitTestCase;
 
@@ -376,5 +378,74 @@ class Registration_Shortcode_Test extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'Check your email', $reply );
 		$this->assertSame( array(), $this->mails );
+	}
+
+	/**
+	 * The checkbox to opt out of announcements, if the page has one.
+	 *
+	 * @param string $html Page.
+	 * @return string Its tag, or ''.
+	 */
+	private function opt_out_box( string $html ): string {
+		return preg_match( '/<input type="checkbox" name="stop_announcements"[^>]*>/', $html, $match ) ? $match[0] : '';
+	}
+
+	public function test_people_are_told_of_emails_about_future_competitions_and_can_tick_a_box_to_opt_out(): void {
+		update_option( 'blogname', "Cork's Camera Club" );
+
+		$page = html_entity_decode( $this->render(), ENT_QUOTES );
+		$this->assertStringContainsString( "may also email you about future competitions from Cork's Camera Club. You can stop those at any time.", $page );
+		$this->assertNotSame( '', $this->opt_out_box( $page ) );
+		$this->assertStringNotContainsString( 'checked', $this->opt_out_box( $page ) );
+
+		$this->post_form( array( 'stop_announcements' => '1' ) );
+		$this->finish( $this->emailed_key() );
+
+		$this->assertTrue( ( new Announcements() )->stopped( ( new Members_Repository() )->find_by_email( 'new@example.com' ) ) );
+	}
+
+	/**
+	 * They have nothing to finish, so the tick isn't applied. Opening the
+	 * link changes nothing, since mail scanners open links too.
+	 */
+	public function test_an_entrant_who_ticked_the_opt_out_box_gets_their_link_to_stop_the_emails(): void {
+		$member        = ( new Members_Repository() )->find( $this->member( 'ann@example.com' ) );
+		$announcements = new Announcements();
+		$link          = esc_url( ( new Unsubscribe_Link() )->url( $member ) );
+		( new Entrants_Repository() )->add( (int) $this->competition->id, (int) $member->id );
+		$this->post_form(
+			array(
+				'member_email'       => 'ann@example.com',
+				'stop_announcements' => '1',
+			)
+		);
+		$key = $this->emailed_key();
+
+		$page = $this->open_link( $key );
+
+		$this->assertStringContainsString( 'already entered', $page );
+		$this->assertStringContainsString( $link, $page );
+		$this->assertFalse( $announcements->stopped( $member ) );
+
+		$announcements->set( $member, false );
+		$this->assertStringNotContainsString( $link, $this->open_link( $key ) );
+	}
+
+	public function test_a_refused_or_expired_form_keeps_the_opt_out_box_ticked(): void {
+		$refused = $this->post_form(
+			array(
+				'member_email'       => 'not an address',
+				'stop_announcements' => '1',
+			)
+		);
+		$expired = $this->post_form(
+			array(
+				'photo_comp_register_nonce' => 'stale',
+				'stop_announcements'        => '1',
+			)
+		);
+
+		$this->assertStringContainsString( 'checked', $this->opt_out_box( $refused ) );
+		$this->assertStringContainsString( 'checked', $this->opt_out_box( $expired ) );
 	}
 }

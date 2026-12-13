@@ -132,6 +132,13 @@ class Registration {
 	private $types;
 
 	/**
+	 * Who gets announcements.
+	 *
+	 * @var Announcements
+	 */
+	private $announcements;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param callable|null $clock Returns the current Unix time. Defaults to time().
@@ -147,6 +154,7 @@ class Registration {
 		$this->labels        = new Competition_Labels();
 		$this->email         = new Email_Service();
 		$this->types         = new Competition_Types_Repository();
+		$this->announcements = new Announcements();
 	}
 
 	/**
@@ -240,13 +248,15 @@ class Registration {
 	 *
 	 * @since 0.6.0
 	 * @since 0.7.0 Takes only the email address; the name and grade are asked for on the link's page.
+	 *              Takes whether they opted out of announcements, which counts once they finish.
 	 *
-	 * @param int    $competition_id Competition ID.
-	 * @param string $email          Email address typed in.
-	 * @param string $page_url       URL of the registration page.
+	 * @param int    $competition_id     Competition ID.
+	 * @param string $email              Email address typed in.
+	 * @param string $page_url           URL of the registration page.
+	 * @param bool   $stop_announcements Whether they opted out of announcements.
 	 * @return true|WP_Error 'registration_closed' or 'invalid_email'.
 	 */
-	public function request( int $competition_id, string $email, string $page_url ) {
+	public function request( int $competition_id, string $email, string $page_url, bool $stop_announcements = false ) {
 		$email       = strtolower( sanitize_email( $email ) );
 		$competition = $this->competitions->find( $competition_id );
 
@@ -260,6 +270,10 @@ class Registration {
 
 		$address_key = 'photo_comp_registration_email_' . md5( $email . '|' . (int) $competition->id );
 		if ( get_transient( $address_key ) ) {
+			// No new link is sent, so the one they have carries the choice.
+			if ( $stop_announcements ) {
+				$this->registrations->stop_announcements( (int) $competition->id, $email );
+			}
 			return true;
 		}
 		set_transient( $address_key, 1, self::ADDRESS_WAIT );
@@ -268,13 +282,14 @@ class Registration {
 		$key = bin2hex( random_bytes( 32 ) );
 		$id  = $this->registrations->create(
 			array(
-				'competition_id' => (int) $competition->id,
-				'name'           => '',
-				'email'          => $email,
-				'grade'          => '',
-				'token_hash'     => hash( 'sha256', $key ),
-				'expires_at'     => gmdate( 'Y-m-d H:i:s', ( $this->clock )() + self::LIFETIME ),
-				'created_at'     => $this->now(),
+				'competition_id'     => (int) $competition->id,
+				'name'               => '',
+				'email'              => $email,
+				'grade'              => '',
+				'token_hash'         => hash( 'sha256', $key ),
+				'expires_at'         => gmdate( 'Y-m-d H:i:s', ( $this->clock )() + self::LIFETIME ),
+				'created_at'         => $this->now(),
+				'stop_announcements' => (int) $stop_announcements,
 			)
 		);
 		if ( ! $id ) {
@@ -386,6 +401,12 @@ class Registration {
 		if ( is_wp_error( $member ) ) {
 			delete_transient( $used_key );
 			return self::outcome( 'refused', $member->get_error_message() );
+		}
+
+		// Never turns them back on for a member who had stopped them. If it
+		// can't be saved, the email below still has the link to stop them.
+		if ( $registration->stop_announcements ) {
+			$this->announcements->set( $member, false );
 		}
 
 		$this->enter( $competition, $member );
@@ -605,8 +626,9 @@ class Registration {
 			$member,
 			$competition,
 			array(
-				'{fee_info}'    => Competition_Entry::fee_paragraph( $competition ),
-				'{upload_info}' => $upload_info,
+				'{fee_info}'          => Competition_Entry::fee_paragraph( $competition ),
+				'{upload_info}'       => $upload_info,
+				'{announcement_info}' => $this->announcement_paragraph( $member ),
 			)
 		);
 
@@ -651,6 +673,22 @@ class Registration {
 		}
 
 		return '<p>' . esc_html__( 'Uploads are open. Upload your images here:', 'photo-competition-manager' ) . ' <a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a></p>';
+	}
+
+	/**
+	 * The paragraph saying they may get announcements, with their link to stop them.
+	 *
+	 * @param object $member Member row.
+	 * @return string HTML, or '' when they've stopped them.
+	 */
+	private function announcement_paragraph( object $member ): string {
+		if ( $this->announcements->stopped( $member ) ) {
+			return '';
+		}
+
+		$url = ( new Unsubscribe_Link( $this->members ) )->url( $member );
+
+		return '<p>' . esc_html( Announcements::sign_up_notice() ) . ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Stop emails about future competitions', 'photo-competition-manager' ) . '</a></p>';
 	}
 
 	/**
@@ -720,6 +758,7 @@ class Registration {
 				__( 'Email', 'photo-competition-manager' ) => $registration->email,
 				__( 'Grade', 'photo-competition-manager' ) => $competition ? $this->labels->grade_label( $competition, (string) $registration->grade ) : $registration->grade,
 				__( 'Registered', 'photo-competition-manager' ) => $registration->created_at,
+				__( 'Opted out of emails about future competitions', 'photo-competition-manager' ) => $registration->stop_announcements ? __( 'Yes', 'photo-competition-manager' ) : __( 'No', 'photo-competition-manager' ),
 			);
 
 			$data[] = Member_Export::item(

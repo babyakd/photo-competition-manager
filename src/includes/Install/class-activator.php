@@ -41,7 +41,7 @@ class Activator {
 	/**
 	 * Current data version. Bump it and add a step to maybe_upgrade() to migrate existing data.
 	 */
-	const DB_VERSION = 17;
+	const DB_VERSION = 18;
 
 	/**
 	 * Option holding the installed data version.
@@ -97,6 +97,13 @@ class Activator {
 		// shows unfinished jobs by their kind. Renaming is safe to repeat.
 		if ( $installed < 5 ) {
 			self::name_email_jobs_by_kind();
+		}
+
+		// The originals ZIP is now built outside uploads. One a cancelled
+		// download left there could be downloaded by anyone who guessed its
+		// name. Deleting is safe to repeat.
+		if ( $installed < 17 ) {
+			Uninstaller::delete_old_export_zips();
 		}
 
 		// Leave the version alone on failure so the step runs again on the next request.
@@ -217,6 +224,12 @@ class Activator {
 		// Per-member settings get their own meta table, so a new one needs no
 		// schema change.
 		if ( $installed < 17 && ! self::add_member_meta_table() ) {
+			return;
+		}
+
+		// Someone signing up can opt out of announcements; the choice waits
+		// with their registration.
+		if ( $installed < 18 && ! self::add_announcement_opt_out_column() ) {
 			return;
 		}
 
@@ -807,6 +820,27 @@ class Activator {
 			&& self::column_exists( $competitions, 'registration_open' )
 			&& self::column_exists( $competitions, 'registration_closes' )
 			&& self::column_exists( $entrants, 'source' );
+	}
+
+	/**
+	 * Add whether someone opted out of announcements to the registrations
+	 * waiting to be confirmed. Those already waiting didn't.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @return bool False if the column is still missing, so the step runs again.
+	 */
+	private static function add_announcement_opt_out_column(): bool {
+		global $wpdb;
+
+		$registrations = $wpdb->prefix . 'photocomp_registrations';
+
+		if ( ! self::column_exists( $registrations, 'stop_announcements' ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange
+			$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN stop_announcements TINYINT(1) NOT NULL DEFAULT 0', $registrations ) );
+		}
+
+		return self::column_exists( $registrations, 'stop_announcements' );
 	}
 
 	/**
@@ -1558,6 +1592,7 @@ class Activator {
 			token_hash CHAR(64) NOT NULL,
 			expires_at DATETIME NOT NULL,
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			stop_announcements TINYINT(1) NOT NULL DEFAULT 0,
 			PRIMARY KEY  (id),
 			UNIQUE KEY token_hash (token_hash),
 			KEY email (email),

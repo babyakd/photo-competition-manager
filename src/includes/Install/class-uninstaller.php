@@ -80,6 +80,28 @@ class Uninstaller {
 	}
 
 	/**
+	 * Delete the folder in uploads where versions before 0.7.0 built the
+	 * originals ZIP. A cancelled download left its ZIP there.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @return void
+	 */
+	public static function delete_old_export_zips(): void {
+		$folder = wp_upload_dir()['basedir'] . '/photo-competition-manager-temp';
+		if ( ! is_dir( $folder ) ) {
+			return;
+		}
+
+		// Hidden files too, such as an .htaccess a security plugin added.
+		foreach ( array_diff( (array) scandir( $folder ), array( '.', '..' ) ) as $file ) {
+			wp_delete_file( $folder . '/' . $file );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		rmdir( $folder );
+	}
+
+	/**
 	 * Delete every option whose name starts with a prefix.
 	 *
 	 * Goes through delete_option() rather than one DELETE query, so the

@@ -397,16 +397,21 @@ class Email_Kinds {
 					__( 'Your registration for {competition_title} is confirmed.', 'photo-competition-manager' ),
 					'{fee_info}',
 					'{upload_info}',
-					__( 'If you have any questions, please contact the competition organiser.', 'photo-competition-manager' )
+					__( 'If you have any questions, please contact the competition organiser.', 'photo-competition-manager' ),
+					'{announcement_info}'
 				),
 				'tags'         => array(
-					'{fee_info}'    => array(
+					'{fee_info}'          => array(
 						'type'        => 'html',
 						'description' => __( "The competition's entry fee and how to pay it. Empty when there's no fee.", 'photo-competition-manager' ),
 					),
-					'{upload_info}' => array(
+					'{upload_info}'       => array(
 						'type'        => 'html',
 						'description' => __( 'A paragraph with the upload link while uploads are open. Empty before then: the upload link is emailed automatically when uploads open.', 'photo-competition-manager' ),
+					),
+					'{announcement_info}' => array(
+						'type'        => 'html',
+						'description' => __( 'A paragraph saying they may be emailed about future competitions, with their own link to stop those emails. Empty when they already have.', 'photo-competition-manager' ),
 					),
 				),
 			),
