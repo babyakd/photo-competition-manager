@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 					<span class="image-number"></span>
 					<div class="slideshow-score-info" style="display: none;">
 						<div class="slide-category"></div>
-						<div class="slide-total"><?php esc_html_e( 'Total score', 'photo-competition-manager' ); ?> <span class="slide-score"></span></div>
+						<div><?php esc_html_e( 'Total score', 'photo-competition-manager' ); ?> <span class="slide-score"></span></div>
 						<div class="slide-author"></div>
 					</div>
 				</div>

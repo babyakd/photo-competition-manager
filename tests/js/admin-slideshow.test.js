@@ -40,6 +40,7 @@ const settle = () => jest.advanceTimersByTimeAsync( 0 );
 const seconds = ( count ) => jest.advanceTimersByTimeAsync( count * 1000 );
 const shown = () => document.querySelector( '.slideshow-current-image' ).getAttribute( 'src' );
 const text = ( selector ) => document.querySelector( selector ).textContent;
+const pressEscape = () => window.jQuery( document ).trigger( window.jQuery.Event( 'keydown', { key: 'Escape' } ) );
 const isPlaying = () => 'none' !== document.getElementById( 'photo-comp-slideshow-modal' ).style.display;
 
 async function play( button, images = IMAGES ) {
@@ -86,7 +87,7 @@ describe( 'the score slideshow', () => {
 	it( 'names nobody when the slides have no author', async () => {
 		await play( 'scores' );
 		expect( text( '.slide-author' ) ).toBe( 'Jane Murphy' );
-		window.jQuery( document ).trigger( window.jQuery.Event( 'keydown', { key: 'Escape' } ) );
+		pressEscape();
 
 		await play( 'scores', [ { ...IMAGES[ 1 ], author: undefined } ] );
 
@@ -100,7 +101,7 @@ describe( 'the score slideshow', () => {
 		expect( shown() ).toBe( '/1.jpg' );
 		expect( isPlaying() ).toBe( true );
 
-		window.jQuery( document ).trigger( window.jQuery.Event( 'keydown', { key: 'Escape' } ) );
+		pressEscape();
 		await seconds( 3 );
 
 		expect( isPlaying() ).toBe( false );
@@ -128,7 +129,7 @@ describe( 'the score slideshow', () => {
 describe( "a category's replay", () => {
 	it( 'uses the slideshow duration, shows no score and ends after the last image', async () => {
 		await play( 'scores' );
-		window.jQuery( document ).trigger( window.jQuery.Event( 'keydown', { key: 'Escape' } ) );
+		pressEscape();
 
 		await play( 'replay', IMAGES.map( ( { id, url, random_number } ) => ( { id, url, random_number } ) ) );
 

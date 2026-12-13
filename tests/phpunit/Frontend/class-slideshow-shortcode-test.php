@@ -13,11 +13,14 @@ use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Service\Competition_Workflow;
+use PhotoCompetitionManager\Tests\Entry_Files;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
 use WP_UnitTestCase;
 use WPDieException;
 
 class Slideshow_Shortcode_Test extends WP_UnitTestCase {
+
+	use Entry_Files;
 
 	/**
 	 * @var Slideshow_Shortcode
@@ -82,6 +85,7 @@ class Slideshow_Shortcode_Test extends WP_UnitTestCase {
 		$_REQUEST = array();
 		parent::tearDown();
 
+		$this->remove_entry_files();
 		foreach ( $this->written_files as $file ) {
 			wp_delete_file( $file );
 		}
@@ -283,10 +287,7 @@ class Slideshow_Shortcode_Test extends WP_UnitTestCase {
 	 */
 	private function add_scored_entry( string $category, string $name, string $grade, array $scores ): int {
 		$entry_id = Entry_Fixtures::insert_scored_entry( $this->competition_id, $category, $name, $grade, $scores );
-		$folder   = wp_upload_dir()['basedir'] . '/competitions/slideshow-comp/' . $category;
-		wp_mkdir_p( $folder );
-		$this->written_files[] = $folder . '/' . ( new Images_Repository() )->find( $entry_id )->filename;
-		file_put_contents( end( $this->written_files ), 'full' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->write_entry_files( $entry_id );
 
 		return $entry_id;
 	}

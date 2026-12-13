@@ -239,20 +239,11 @@ class Slideshow_Shortcode {
 	public function handle_get_images(): void {
 		check_ajax_referer( 'photo_comp_admin_slideshow', 'nonce' );
 
-		if ( ! current_user_can( 'manage_photo_competitions' ) ) {
-			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'photo-competition-manager' ) ) );
-		}
+		$competition = $this->managed_competition( isset( $_POST['competition_id'] ) ? absint( $_POST['competition_id'] ) : 0 );
+		$category    = isset( $_POST['category'] ) ? sanitize_text_field( wp_unslash( $_POST['category'] ) ) : '';
 
-		$competition_id = isset( $_POST['competition_id'] ) ? absint( $_POST['competition_id'] ) : 0;
-		$category       = isset( $_POST['category'] ) ? sanitize_text_field( wp_unslash( $_POST['category'] ) ) : '';
-
-		if ( ! $competition_id || ! $category ) {
+		if ( ! $category ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request.', 'photo-competition-manager' ) ) );
-		}
-
-		$competition = $this->competitions_repo->find( $competition_id );
-		if ( ! $competition ) {
-			wp_send_json_error( array( 'message' => __( 'Competition not found.', 'photo-competition-manager' ) ) );
 		}
 
 		$images = $this->workflow->in_run( $competition, $category );
@@ -276,15 +267,7 @@ class Slideshow_Shortcode {
 	public function handle_get_score_slides(): void {
 		check_ajax_referer( 'photo_comp_admin_slideshow', 'nonce' );
 
-		if ( ! current_user_can( 'manage_photo_competitions' ) ) {
-			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'photo-competition-manager' ) ) );
-		}
-
-		$competition_id = isset( $_POST['competition_id'] ) ? absint( $_POST['competition_id'] ) : 0;
-		$competition    = $this->competitions_repo->find( $competition_id );
-		if ( ! $competition ) {
-			wp_send_json_error( array( 'message' => __( 'Competition not found.', 'photo-competition-manager' ) ) );
-		}
+		$competition = $this->managed_competition( isset( $_POST['competition_id'] ) ? absint( $_POST['competition_id'] ) : 0 );
 
 		$allowed = $this->workflow->can_show_scores( $competition );
 		if ( is_wp_error( $allowed ) ) {
@@ -297,6 +280,27 @@ class Slideshow_Shortcode {
 		}
 
 		wp_send_json_success( array( 'images' => $slides ) );
+	}
+
+	/**
+	 * The competition an AJAX request names. Ends the request with an error
+	 * when the user can't manage competitions, or it doesn't exist. The
+	 * caller checks the nonce first.
+	 *
+	 * @param int $competition_id Competition ID from the request.
+	 * @return object Competition record.
+	 */
+	private function managed_competition( int $competition_id ): object {
+		if ( ! current_user_can( 'manage_photo_competitions' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'photo-competition-manager' ) ) );
+		}
+
+		$competition = $this->competitions_repo->find( $competition_id );
+		if ( ! $competition ) {
+			wp_send_json_error( array( 'message' => __( 'Competition not found.', 'photo-competition-manager' ) ) );
+		}
+
+		return $competition;
 	}
 
 	/**
@@ -317,7 +321,7 @@ class Slideshow_Shortcode {
 		$slides       = array();
 
 		foreach ( Competition_Settings::get_categories( $settings ) as $category ) {
-			$in_run = $this->workflow->in_run( $competition, $category['slug'] );
+			$in_run = array_column( $this->slides( $competition, $this->workflow->in_run( $competition, $category['slug'] ) ), null, 'id' );
 
 			foreach ( $this->ranking->rank_category( (int) $competition->id, $category['slug'] ) as $group ) {
 				if ( $group['ungraded'] ) {
@@ -331,16 +335,13 @@ class Slideshow_Shortcode {
 					}
 				}
 
-				$images = array_filter( $in_run, fn( $image ) => isset( $results[ (int) $image->id ] ) );
-				foreach ( $this->slides( $competition, $images ) as $slide ) {
-					$result            = $results[ (int) $slide['id'] ];
-					$slide['score']    = $result['total_score'];
+				foreach ( array_intersect_key( $in_run, $results ) as $id => $slide ) {
+					$slide['score']    = $results[ $id ]['total_score'];
 					$slide['category'] = $category['label'];
 					$slide['grade']    = $group['label'];
 
 					if ( $show_authors ) {
-						// No entry given, so an interclub entry's photographer isn't named.
-						$slide['author'] = $labels->entry_by( $competition, null, $result['member'] );
+						$slide['author'] = $labels->member_name( $results[ $id ]['member'] );
 					}
 
 					$slides[] = $slide;

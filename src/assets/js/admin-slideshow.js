@@ -27,7 +27,7 @@
 			this.interval = null;
 			this.progressInterval = null;
 			this.startTime = 0;
-			this.duration = 10000; // Milliseconds each image shows for; 0 waits for a key.
+			this.duration = 0; // Milliseconds each image shows for; 0 waits for a key.
 			this.loops = false; // Whether the first image follows the last.
 
 			// Image pre-caching
@@ -47,7 +47,7 @@
 				? $($btn.data('duration-input'))
 				: $btn.closest('.photo-comp-step').find('.photo-comp-step-duration');
 
-			return $input.length ? (parseInt($input.val(), 10) * 1000 || 0) : 10000;
+			return parseInt($input.val(), 10) * 1000 || 0;
 		}
 
 		createMeterRenderer(type) {
@@ -168,8 +168,7 @@
 			// Browsers keep the Escape that leaves full screen to themselves, so
 			// leaving it stops a slideshow that would otherwise never end.
 			$(document).on('fullscreenchange webkitfullscreenchange', function() {
-				const isFullscreen = document.fullscreenElement || document.webkitFullscreenElement;
-				if (self.isRunning && self.loops && !isFullscreen) {
+				if (self.isRunning && self.loops && !self.isFullscreen()) {
 					self.stop();
 				}
 			});
@@ -456,9 +455,12 @@
 
 			this.$imageNumber.toggle(!hasScore).text('#' + image.random_number);
 			this.$scoreInfo.toggle(hasScore);
-			this.$scoreInfo.find('.slide-category').text(hasScore ? image.category + ' – ' + image.grade : '');
-			this.$scoreInfo.find('.slide-score').text(hasScore ? image.score : '');
-			this.$scoreInfo.find('.slide-author').text(image.author || '');
+
+			if (hasScore) {
+				this.$scoreInfo.find('.slide-category').text(image.category + ' – ' + image.grade);
+				this.$scoreInfo.find('.slide-score').text(image.score);
+				this.$scoreInfo.find('.slide-author').text(image.author || '');
+			}
 		}
 
 		/**
@@ -588,14 +590,16 @@
 			}
 		}
 
-		exitFullscreen() {
-			// Check if we're actually in fullscreen before trying to exit
-			const isFullscreen = document.fullscreenElement ||
+		isFullscreen() {
+			return Boolean(document.fullscreenElement ||
 				document.webkitFullscreenElement ||
 				document.mozFullScreenElement ||
-				document.msFullscreenElement;
+				document.msFullscreenElement);
+		}
 
-			if (!isFullscreen) {
+		exitFullscreen() {
+			// Check if we're actually in fullscreen before trying to exit
+			if (!this.isFullscreen()) {
 				return; // Already exited, nothing to do
 			}
 

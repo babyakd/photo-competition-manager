@@ -670,7 +670,7 @@ class Competitions_Controller {
 			// Only a competition's form has this checkbox, not its type's.
 			$settings['slideshow']['show_authors'] = '1' === $this->get_post_string( 'slideshow_show_authors' );
 
-			$settings['urls']               = array(
+			$settings['urls'] = array(
 				'upload_page' => sanitize_url( $this->get_post_string( 'upload_page_url', '' ) ),
 				'voting_page' => sanitize_url( $this->get_post_string( 'voting_page_url', '' ) ),
 			);
