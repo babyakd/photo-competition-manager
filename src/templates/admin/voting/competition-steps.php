@@ -118,8 +118,7 @@ $steps    = array(
 												<?php else : ?>
 													<button type="button" class="button button-primary button-small photo-competition-manager-start-slideshow"
 														data-competition-id="<?php echo esc_attr( $data['comp_id'] ); ?>"
-														data-category="<?php echo esc_attr( $category['slug'] ); ?>"
-														data-category-label="<?php echo esc_attr( $category['label'] ); ?>">
+														data-category="<?php echo esc_attr( $category['slug'] ); ?>">
 														<?php esc_html_e( 'Start Critique', 'photo-competition-manager' ); ?> &#9654;
 													</button>
 													<button type="button" class="button button-small photo-comp-continue-step"

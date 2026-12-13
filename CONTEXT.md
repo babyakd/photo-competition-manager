@@ -97,6 +97,10 @@ A competition setting, off by default and copied from its type, that lets more t
 One voter's scores for every entry in one category of a competition, their own entries included. A voter casts at most one ballot per category, and it is kept whole or not at all. A judge's ballot scores every entry in the open category, from the competition's score list.
 _Avoid_: Votes (for the set), submission
 
+**Voting gallery**:
+The voting page for voters who go through a category's images at their own pace: judges always, and members when the competition takes several categories at once. They score from the thumbnails or open an image full screen and move to the previous or next one in the same category; both fill in the one ballot. Members voting one category at a time, with the slideshow, get the thumbnails alone, and "Click image to zoom" decides whether those open the full image in a new tab.
+_Avoid_: Gallery (alone), slideshow, lightbox
+
 **Vote**:
 The score one entry got on one ballot.
 
@@ -132,12 +136,20 @@ A member's vote on their own entry. Members vote on their own entries like any o
 The sum of an entry's votes. An entry with no votes has a total score of 0. It's worked out from the current votes until it's recorded, when results are published or, if they never were, when the competition closes.
 _Avoid_: Score (alone), points
 
+**Score slideshow**:
+The slideshow an organiser plays from Voting Controls once every category is done, to announce results in the room: every image with its total score, category by category and grade by grade, in run order, over and over until it's stopped. It never shows positions or a judge's scores. Its scores are refused until voting has closed in every category with entries. In an interclub competition it names each image's club, never the photographer. In any other competition it names nobody.
+_Avoid_: Results slideshow
+
 **Ungraded entry**:
 An entry whose member has no grade from the club's list, or no longer exists. It is a data error: only admins see it, so they can fix it, and it has no position in anything members see. In recorded results, an entry whose member was deleted after recording isn't ungraded: it's a former member's.
 
 **Position**:
 An entry's place within its category and grade, ordered by total score. Tied entries share a position, and the next score takes the next position (1, 1, 2), so no position is skipped. Recorded with the total score.
 _Avoid_: Rank, place
+
+**Award**:
+A Gold, Silver, Bronze or one of two Honourable Mentions the judges give to images in each category and grade, once they've scored. A competition gives awards only when its **Give awards** setting, off by default and copied from its type, is on. The judges decide them and don't have to follow the scores; the organiser enters their picks on the Awards page, which shows no names, as the judges see it. They pick from the **shortlist**: every image at each total score, highest first, until there are at least five, so a tie is never split. An image holds one award at most, so giving it one that another image has swaps the two, or moves the award when it had none. The two Honourable Mentions are interchangeable. If correcting a member's grade leaves two images in a grade with the same award, it counts as not given until the organiser gives it again. Results can't be published until each category and grade has its five awards, or one per image when it has fewer than five. Publishing locks the awards: hiding the results, or resetting the competition, doesn't unlock them. If a member's grade is corrected after that, the awards of the grade their image left and the one it joined can change again, and no others; publishing again needs those grades complete. Before then, resetting that clears votes clears the awards picked from them. An ungraded entry gets no award. The results page shows an image's award beside its score while results are published. Opened from the share link before then, it shows scores but no awards.
+_Avoid_: Prize, place, position (that follows the scores)
 
 **Recorded results**:
 Each entry's total score, vote count, grade and position, kept when results are published, or the first time they're needed once the competition has closed. Every results page, the Results screen, the export and the results email read them from then on, so deleting a member, removing an entry or changing a grade afterwards moves nobody. A recorded entry keeps the grade it was entered in. Publishing again replaces them until the competition closes; after that, results can't be hidden and publishing keeps them. A record made before the competition closes or is archived counts only while results are published. If they're hidden when it closes or is archived, the next time they're needed they're recorded afresh from the entries and votes as they are then. To correct them after the competition has closed, move its close date into the future, then hide and publish the results again. A member recorded in the wrong grade, such as one moved up a grade before the 0.4.0 upgrade recorded every earlier competition, is put back in the grade they entered in from the closed competition's Results screen: all their entries in it move, and its categories are ranked again from the recorded scores. Once the close date is moved into the future, the results are recorded again, by publishing them or, if they're hidden when it closes again, the next time they're needed. That records every member in their grade today, which undoes any correction.

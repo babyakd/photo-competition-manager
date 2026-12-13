@@ -150,7 +150,8 @@ Admins can upload or replace images for any member directly from the dashboard.
 - Voting page:
   - Accessible via shortcode (e.g. `[competition_voting]`).
   - Mobile-optimized grid of image thumbnails with image numbers.
-  - Option to switch to full-screen view for individual images.
+  - Judges, and members when several categories take votes at once, get a **voting gallery**: selecting a thumbnail opens the image full screen with its number, its score picker and a count of images scored. Previous and next (buttons, arrow keys or a swipe) stay inside the category. Scores set there and on the grid are the same ballot.
+  - Members voting one category at a time get the grid alone. "Click image to zoom" decides whether a thumbnail opens the full image in a new tab.
 - Votes stored in custom database table.
 - Images on the voting page and slideshow are served by entry ID (`/photocomp-image/<id>/`, or `?photocomp_image=<id>` on plain permalinks) for every competition, so file names, which contain member names, never reach the browser.
 
@@ -163,6 +164,8 @@ Admins can upload or replace images for any member directly from the dashboard.
 - Public results pages and the results email show only the total and position. Admins can still see individual scores on the Results screen and in the export, where each judge is named, or shown as "Former judge #<id>" once deleted.
 - The Voting Controls screen shows which judges have scored the open category.
 - Voting Controls starts a judged category at Open Voting. The preview slideshow is an optional button beside it, not a step.
+- A type's **Give awards** setting (off by default; a new competition copies it, and its Settings tab can change it) has the judges pick a **Gold, Silver, Bronze and two Honourable Mentions** in each category and grade. It works whoever scores. The judges in the room decide, and the organiser enters their picks on the **Awards** page, in the Competitions menu after Results while any competition gives awards. It has a button for each category and grade with how many awards are given (3/5), green once it has them all, a summary of the five awards that stays on screen, and a shortlist of the top scores: every image at each score, highest first, until there are at least five, so ties are never split. Images show their number and total score but no names, as the judges see the page. Under each image are four buttons, **Gold**, **Silver**, **Bronze** and **HM**; one click gives the award, and clicking it again takes it away. Until the awards are locked, an image without one has a thin red line around it, as on the voting page. An image holds one award at most. Giving an image an award that another holds swaps the two images' awards, or moves the award when the image had none; an image that has dropped off the shortlist loses its award instead of swapping. The two Honourable Mentions are interchangeable: when both are given, the page asks which to replace. Clicking an image opens it full screen with the same four buttons, previous and next. G, S, B and H give awards from the keyboard. Each change is saved without reloading the page, and **Undo** reverses the last one until results are published, votes are cleared or another category or grade's awards are changed.
+- Results of a competition that gives awards can't be published until every category and grade has all five, or one per image when it has fewer; the refusal names what's missing. If correcting a member's grade leaves two images in a grade with the same award, its slot is empty until the organiser gives it again. The first time results are published locks the awards, and neither hiding the results nor resetting the competition unlocks them. If a member's grade is corrected after that, an admin can change the awards of the old and new grades in each category the member entered, on the Awards page; every other grade stays locked. Until then, a reset that clears votes clears their awards. The results page shows each award beside the image's score while results are published; opened from the share link before then, it shows scores but no awards.
 
 ### 4.5 Slideshow Display
 - Separate shortcode (e.g. `[competition_slideshow]`) for admin use.
@@ -172,6 +175,7 @@ Admins can upload or replace images for any member directly from the dashboard.
   - Auto-advance timer (default 10 seconds; configurable).
   - Manual controls: pause, next, previous, repeat.
 - Designed for projection during in-person meetings.
+- **Score slideshow**: once every category is done, Voting Controls has one **Show scores** button for the whole competition. It plays every category in run order, grade by grade in the results page's order, with each image's category, grade and total score, using the slideshow duration. It starts again after the last image until Escape is pressed or full screen is left. No positions and no judges' scores. The server refuses its slides until voting has closed in every category with entries. In an interclub competition each image also shows its club, never the photographer. Other competitions show no names.
 
 ### 4.6 Email Notifications
 - Automated reminders via `wp_mail`:
@@ -238,7 +242,7 @@ Admins can upload or replace images for any member directly from the dashboard.
   - `registration_open` and `registration_closes` (null for none): whether a `selected` competition takes registrations, and until when
   - Date normalization for open_date, close_date
   - `settings`: the competition's configuration (categories, upload limits, voting options)
-  - `workflow`: uploads closed, results published, each category's voting stage, and once entries are finalised, each category's run (entry ID → run position); also when it was last announced, the email job, how many members it was for and the sends before it that reached anyone. Only `Competition_Workflow` reads or writes it, so saving settings can't change it.
+  - `workflow`: uploads closed, results published, each category's voting stage, and once entries are finalised, each category's run (entry ID → run position), and the awards (entry ID → award), whether they're locked, the grade each entry was in when they were, and what Undo puts back; also when it was last announced, the email job, how many members it was for and the sends before it that reached anyone. Only `Competition_Workflow` reads or writes it, so saving settings can't change it.
 - `wp_photocomp_images`
   - id, member_id, competition_id, category, filename, random_number, created_at
 - `wp_photocomp_votes`
@@ -280,6 +284,7 @@ Admins can upload or replace images for any member directly from the dashboard.
 - Leaves out ungraded entries; the admin Results screen lists them with a warning
 - Once results are published, or the competition has closed, shows the recorded results: a member deleted since shows as "Former member" in their place, without an image
 - Shows position, image thumbnail, member name, category, score, and vote count
+- Shows an image's award beside its score when the competition gives awards
 - Responsive table design with mobile-friendly layout
 - Clickable thumbnails link to full-size images
 
@@ -303,6 +308,7 @@ Sections:
 5. **Voting** – Start/stop voting, monitor live results.
 6. **Emails** – Configure and send reminders.
 7. **Results** – View/export results, publish top 3 by grade.
+   **Awards** – Enter the judges' awards, for competitions that give them.
 8. **Archive** – Browse previous competitions and results.
 
 ---

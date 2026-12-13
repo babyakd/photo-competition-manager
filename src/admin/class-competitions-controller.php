@@ -22,6 +22,7 @@ use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Votes_Repository;
 use PhotoCompetitionManager\Service\Competition_Labels;
 use PhotoCompetitionManager\Service\Actor;
+use PhotoCompetitionManager\Service\Awards;
 use PhotoCompetitionManager\Service\Ballots;
 use PhotoCompetitionManager\Service\Competition_Entry;
 use PhotoCompetitionManager\Service\Competition_Workflow;
@@ -1305,6 +1306,7 @@ class Competitions_Controller {
 				'scored_by_locked'    => $this->votes->has_votes( (int) $competition->id ),
 				'several'             => Ballots::takes_several_categories( $competition ),
 				'several_locked'      => $this->workflow->has_any_voting_started( $competition ),
+				'give_awards'         => Awards::enabled( $competition ),
 				'password_value'      => $password_value,
 				'is_legacy_hash'      => $is_legacy_hash,
 				'click_to_zoom'       => $click_to_zoom,

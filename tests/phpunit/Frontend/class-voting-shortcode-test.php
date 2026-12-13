@@ -74,8 +74,11 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 		$this->catch_mail();
 		add_filter( 'wp_redirect', array( $this, 'throw_on_redirect' ) );
 
-		// The page only registers the script when the JS has been built, which CI doesn't do.
-		wp_register_script( 'photo-competition-manager-voting-validation', 'voting-validation.js', array(), '1', true );
+		// The page only registers the scripts when the JS has been built, which CI doesn't do.
+		foreach ( array( 'voting-validation', 'voting-gallery' ) as $script ) {
+			wp_deregister_script( 'photo-competition-manager-' . $script );
+			wp_register_script( 'photo-competition-manager-' . $script, $script . '.js', array(), '1', true );
+		}
 	}
 
 	/**
@@ -581,12 +584,9 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 	 */
 	public function test_a_link_voter_gives_the_voting_password_once_per_competition(): void {
 		$this->view_page();
-		$settings                       = json_decode( $this->competition->settings, true );
-		$settings['voting']['password'] = 'snapdragon';
-		( new Competitions_Repository() )->update( (int) $this->competition->id, array( 'settings' => $settings ) );
-		$this->competition = ( new Competitions_Repository() )->find( (int) $this->competition->id );
-		$member_id         = $this->make_member( 'active@example.com', true );
-		$colour            = $this->issue_token( $member_id );
+		$this->update_voting( array( 'password' => 'snapdragon' ) );
+		$member_id = $this->make_member( 'active@example.com', true );
+		$colour    = $this->issue_token( $member_id );
 
 		$_GET['token'] = $colour;
 		$this->assertStringContainsString( 'name="voting_password"', $this->shortcode->render() );
@@ -794,13 +794,108 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'photo_competition_request_voting_token', $html );
 	}
 
-	public function test_a_judge_who_scored_one_open_category_is_shown_the_next(): void {
-		$token    = $this->make_judged_with_judge();
+	/**
+	 * Change the competition's voting settings, keeping the rest.
+	 *
+	 * @param array $voting Voting settings to change.
+	 */
+	private function update_voting( array $voting ): void {
 		$repo     = new Competitions_Repository();
 		$settings = json_decode( $this->competition->settings, true );
 
-		$settings['voting']['several_categories'] = true;
+		$settings['voting'] = array_merge( $settings['voting'], $voting );
 		$repo->update( (int) $this->competition->id, array( 'settings' => $settings ) );
+		$this->competition = $repo->find( (int) $this->competition->id );
+	}
+
+	/**
+	 * Whether a rendered ballot is a voting gallery, with the script that opens its images, and where its first image links to.
+	 *
+	 * @param string $html Rendered shortcode output.
+	 * @return array{gallery: bool, link: bool} link: the image links to its full size.
+	 */
+	private function ballot_images( string $html ): array {
+		$tags = new \WP_HTML_Tag_Processor( $html );
+		$this->assertTrue( $tags->next_tag( array( 'class_name' => 'voting-form' ) ), 'No ballot' );
+		$gallery = (bool) $tags->has_class( 'voting-gallery' );
+		// Without a build the script can't be enqueued, but the page still gives it the translations.
+		$script = 'photo-competition-manager' === wp_scripts()->registered['photo-competition-manager-voting-gallery']->textdomain;
+		$this->assertSame( $gallery, $script, 'The gallery script goes with the gallery, and only with it.' );
+
+		return array(
+			'gallery' => $gallery,
+			'link'    => $tags->next_tag( array( 'class_name' => 'image-link' ) ) && str_contains( (string) $tags->get_attribute( 'href' ), 'photocomp' ),
+		);
+	}
+
+	/**
+	 * "Click image to zoom", off and on.
+	 *
+	 * @return array<string, array{0: bool}>
+	 */
+	public function zoom_settings(): array {
+		return array(
+			'zoom off' => array( false ),
+			'zoom on'  => array( true ),
+		);
+	}
+
+	/**
+	 * @dataProvider zoom_settings
+	 *
+	 * @param bool $zoom Whether "Click image to zoom" is on.
+	 */
+	public function test_a_judge_gets_the_voting_gallery_whatever_the_zoom_setting( bool $zoom ): void {
+		$_GET['judge'] = $this->make_judged_with_judge();
+		$this->update_voting( array( 'click_image_to_zoom' => $zoom ) );
+		$this->write_entry_files( $this->images['colour'] );
+		$this->view_page();
+
+		$this->assertSame(
+			array(
+				'gallery' => true,
+				'link'    => true,
+			),
+			$this->ballot_images( $this->shortcode->render() )
+		);
+	}
+
+	public function test_a_link_voter_gets_the_voting_gallery_when_several_categories_take_votes_at_once(): void {
+		$this->update_voting( array( 'several_categories' => true ) );
+		$this->write_entry_files( $this->images['colour'] );
+		$_GET['token'] = $this->issue_token( $this->make_member( 'active@example.com', true ) );
+
+		$this->assertSame(
+			array(
+				'gallery' => true,
+				'link'    => true,
+			),
+			$this->ballot_images( $this->shortcode->render() )
+		);
+	}
+
+	/**
+	 * @dataProvider zoom_settings
+	 *
+	 * @param bool $zoom Whether "Click image to zoom" is on.
+	 */
+	public function test_a_member_voting_one_category_at_a_time_gets_the_plain_grid_and_the_zoom_setting( bool $zoom ): void {
+		$this->update_voting( array( 'click_image_to_zoom' => $zoom ) );
+		$this->write_entry_files( $this->images['colour'] );
+		$_GET['token'] = $this->issue_token( $this->make_member( 'active@example.com', true ) );
+
+		$this->assertSame(
+			array(
+				'gallery' => false,
+				'link'    => $zoom,
+			),
+			$this->ballot_images( $this->shortcode->render() )
+		);
+	}
+
+	public function test_a_judge_who_scored_one_open_category_is_shown_the_next(): void {
+		$token = $this->make_judged_with_judge();
+		$this->update_voting( array( 'several_categories' => true ) );
 		$this->set_open_categories( array( 'colour', 'mono' ) );
 		$this->view_page();
 
@@ -814,12 +909,8 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 	}
 
 	public function test_a_judge_is_told_which_open_categories_wait_after_this_one(): void {
-		$token    = $this->make_judged_with_judge();
-		$repo     = new Competitions_Repository();
-		$settings = json_decode( $this->competition->settings, true );
-
-		$settings['voting']['several_categories'] = true;
-		$repo->update( (int) $this->competition->id, array( 'settings' => $settings ) );
+		$token = $this->make_judged_with_judge();
+		$this->update_voting( array( 'several_categories' => true ) );
 		$this->set_open_categories( array( 'colour', 'mono' ) );
 		$this->view_page();
 		$_GET['judge'] = $token;

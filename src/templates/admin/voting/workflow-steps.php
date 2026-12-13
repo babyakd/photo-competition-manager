@@ -102,8 +102,7 @@ $position = 0; // The number shown, which counts only the steps listed.
 										<?php if ( isset( $step['duration'] ) ) : ?>
 											<button type="button" class="button <?php echo 'slideshow' === $step['type'] ? 'button-primary ' : ''; ?>photo-competition-manager-start-slideshow"
 												data-competition-id="<?php echo esc_attr( $data['comp_id'] ); ?>"
-												data-category="<?php echo esc_attr( $data['category_slug'] ); ?>"
-												data-category-label="<?php echo esc_attr( $data['category_label'] ); ?>">
+												data-category="<?php echo esc_attr( $data['category_slug'] ); ?>">
 												<?php
 												if ( 1 === $step_num ) {
 													esc_html_e( 'Start Preview', 'photo-competition-manager' );

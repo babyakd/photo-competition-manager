@@ -245,6 +245,7 @@ class Voting_Shortcode_Password_Test extends WP_UnitTestCase {
 
 		$page = $this->view();
 		$this->assertStringContainsString( 'name="votes[' . $this->images['colour'][0] . ']"', $page );
+		$this->assertSame( 2, substr_count( $page, 'voting-gallery' ), 'Each category is a voting gallery of its own.' );
 		$this->assertStringContainsString( 'name="votes[' . $this->images['mono'][0] . ']"', $page );
 
 		$this->assertStringContainsString( 'ballot=cast', $this->submit_ballot( $this->full_ballot() ) );

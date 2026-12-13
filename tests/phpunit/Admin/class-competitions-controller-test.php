@@ -1911,6 +1911,32 @@ class Competitions_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( 'token', $this->settings( $id )['voting']['auth_mode'] );
 	}
 
+	public function test_a_new_competition_gives_awards_when_its_type_does_until_its_own_settings_say_otherwise(): void {
+		$this->use_types(
+			array(
+				'Individual' => array(
+					'categories' => array(
+						array(
+							'slug'  => 'colour',
+							'label' => 'Colour',
+							'quota' => 1,
+						),
+					),
+					'voting'     => array( 'give_awards' => true ),
+				),
+			)
+		);
+		$this->post_create();
+		$id = (int) $this->competitions->find_by_slug( 'typed-show' )->id;
+		$this->assertTrue( \PhotoCompetitionManager\Service\Awards::enabled( $this->competitions->find( $id ) ) );
+
+		$this->post_scored_by( $id, 'password' );
+		$this->assertFalse( \PhotoCompetitionManager\Service\Awards::enabled( $this->competitions->find( $id ) ), 'Unticked.' );
+
+		$this->post_scored_by( $id, 'password', array( 'give_awards' => '1' ) );
+		$this->assertTrue( \PhotoCompetitionManager\Service\Awards::enabled( $this->competitions->find( $id ) ), 'Ticked.' );
+	}
+
 	public function test_several_categories_can_take_votes_once_turned_on_before_voting(): void {
 		$id = $this->create_competition( 'Several', 'several' );
 

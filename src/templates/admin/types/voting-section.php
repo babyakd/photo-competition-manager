@@ -4,7 +4,8 @@
  *
  * Reads $data['auth_mode'] (string: 'password'|'token'|'judges'),
  * $data['password'] (string), $data['click_to_zoom'] (bool),
- * $data['several'] (bool: several categories take votes at once), and
+ * $data['several'] (bool: several categories take votes at once),
+ * $data['give_awards'] (bool: whether the judges give awards), and
  * $data['score_matrix_str'] (string, comma-separated scores).
  *
  * @package PhotoCompetitionManager
@@ -43,11 +44,19 @@ echo '<label for="click_image_to_zoom">';
 echo '<input type="checkbox" id="click_image_to_zoom" name="click_image_to_zoom" value="1"' . checked( $data['click_to_zoom'], true, false ) . ' />';
 echo ' ' . esc_html__( 'Click image to zoom on voting form', 'photo-competition-manager' );
 echo '</label><br />';
-echo '<span class="description">' . esc_html__( 'When enabled, images in the voting form can be clicked to open full-size in a new tab. When disabled, images are not clickable to prevent accidental navigation. Recommended: off for touch devices.', 'photo-competition-manager' ) . '</span>';
+echo '<span class="description">' . esc_html__( 'When enabled, images in the voting form can be clicked to open full-size in a new tab. When disabled, images are not clickable to prevent accidental navigation. Recommended: off for touch devices.', 'photo-competition-manager' ) . ' ' . esc_html__( 'Judges, and members when several categories take votes at once, can always open images full screen on the voting page, whatever this is set to.', 'photo-competition-manager' ) . '</span>';
 echo '</p>';
 
 echo '<p>';
 echo '<label for="score_matrix">' . esc_html__( 'Score Matrix (comma-separated)', 'photo-competition-manager' ) . '</label><br />';
 echo '<input type="text" id="score_matrix" name="score_matrix" value="' . esc_attr( $data['score_matrix_str'] ) . '" class="regular-text" />';
 echo '<span class="description">' . esc_html__( 'E.g., 9, 8, 7, 6, 5', 'photo-competition-manager' ) . '</span>';
+echo '</p>';
+
+echo '<p>';
+echo '<label for="give_awards">';
+echo '<input type="checkbox" id="give_awards" name="give_awards" value="1"' . checked( $data['give_awards'], true, false ) . ' />';
+echo ' ' . esc_html__( 'Give awards', 'photo-competition-manager' );
+echo '</label><br />';
+echo '<span class="description">' . esc_html__( 'After scoring, the judges pick a Gold, a Silver, a Bronze and two Honourable Mentions in each category and grade, and you enter them on the Awards page. Results can\'t be published until every award is given. New competitions of this type start with this choice.', 'photo-competition-manager' ) . '</span>';
 echo '</p>';
