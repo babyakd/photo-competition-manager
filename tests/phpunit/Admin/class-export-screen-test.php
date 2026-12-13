@@ -77,6 +77,7 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 				'id'            => $id,
 				'random_number' => $random_number,
 				'category'      => 'colour',
+				'member_id'     => 0,
 			);
 		}
 		$votes = array(
@@ -176,6 +177,7 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 			'id'            => 11,
 			'random_number' => 1,
 			'category'      => 'colour',
+			'member_id'     => 0,
 		);
 		$judged = function ( int $judge_id, int $score ): object {
 			$vote           = $this->vote( 11, $score, null );
@@ -237,7 +239,7 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 
 	public function test_each_originals_zip_is_a_new_file_outside_uploads_where_the_site_cant_serve_it(): void {
 		$this->competition_id = $this->create_competition();
-		$originals            = array( 11 => $this->original_in( '2026/09', 'original.jpg' ) );
+		$originals            = array( 11 => $this->original( 'original.jpg' ) );
 		$screen               = new Export_Screen();
 
 		$first             = $screen->build_originals_zip( $this->competition_id, $originals );
@@ -256,7 +258,7 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 		// Only this test's cleanup runs at the simulated end of the request; the test case restores the hooks.
 		remove_all_actions( 'shutdown' );
 
-		$zip_path          = ( new Export_Screen() )->build_originals_zip( $this->competition_id, array( 11 => $this->original_in( '2026/09', 'original.jpg' ) ) );
+		$zip_path          = ( new Export_Screen() )->build_originals_zip( $this->competition_id, array( 11 => $this->original( 'original.jpg' ) ) );
 		$this->tmp_files[] = $zip_path;
 		$this->assertFileExists( $zip_path );
 
@@ -282,17 +284,17 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 		}
 
 		$this->competition_id = $this->create_competition();
-		$locked               = $this->original_in( '2026/09', 'locked-original.jpg' )['path'];
-		chmod( $locked, 0 );
+		$locked               = $this->original( 'locked.jpg' );
+		chmod( $locked['path'], 0 );
 
 		try {
-			if ( is_readable( $locked ) ) {
+			if ( is_readable( $locked['path'] ) ) {
 				// Docker Desktop's shared folders on macOS let the owner read a mode-0 file.
 				$this->markTestSkipped( 'This file system ignores file permissions.' );
 			}
-			$result = ( new Export_Screen() )->build_originals_zip( $this->competition_id, array( 11 => array( 'path' => $locked, 'name' => 'locked.jpg' ) ) );
+			$result = ( new Export_Screen() )->build_originals_zip( $this->competition_id, array( 11 => $locked ) );
 		} finally {
-			chmod( $locked, 0644 );
+			chmod( $locked['path'], 0644 );
 		}
 
 		$this->assertWPError( $result );
@@ -345,14 +347,13 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 	}
 
 	/**
-	 * A JPEG at the given place under uploads, removed in tear_down.
+	 * A JPEG in a month folder under uploads, removed in tear_down.
 	 *
-	 * @param string $folder   Month folder under uploads, such as 2026/09.
 	 * @param string $filename File name.
 	 * @return array{path: string, name: string} As Entries::originals() gives each original.
 	 */
-	private function original_in( string $folder, string $filename ): array {
-		$directory = wp_upload_dir()['basedir'] . '/' . $folder;
+	private function original( string $filename ): array {
+		$directory = wp_upload_dir()['basedir'] . '/2026/09';
 		wp_mkdir_p( $directory );
 
 		$path              = $directory . '/' . $filename;

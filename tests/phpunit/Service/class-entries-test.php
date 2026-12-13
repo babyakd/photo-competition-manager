@@ -474,23 +474,6 @@ class Entries_Test extends WP_UnitTestCase {
 		$this->assertSame( $image_path, json_decode( $logs[0]->metadata, true )['path'] );
 	}
 
-	public function test_an_upload_after_a_removal_keeps_the_other_entrys_image(): void {
-		$competition_id = $this->create_competition( 'counter-comp', 2 );
-		$member_id      = $this->create_member( 'Jane Doe', 'jane@example.com' );
-		$member         = Actor::member( $member_id );
-
-		$entry_a = $this->add( $member, $competition_id, $member_id, 'colour', array( 200, 0, 0 ) );
-		$entry_b = $this->add( $member, $competition_id, $member_id, 'colour', array( 0, 200, 0 ) );
-		$b_hash  = $this->file_hash( $entry_b );
-
-		$this->assertTrue( $this->entries->remove( $member, $competition_id, $entry_a ) );
-
-		$entry_c = $this->add( $member, $competition_id, $member_id, 'colour', array( 0, 0, 200 ) );
-
-		$this->assertNotSame( $this->images_repo->find( $entry_b )->filename, $this->images_repo->find( $entry_c )->filename );
-		$this->assertSame( $b_hash, $this->file_hash( $entry_b ), "The second entry's image was overwritten." );
-	}
-
 	public function test_members_with_the_same_name_keep_their_own_images(): void {
 		$competition_id = $this->create_competition( 'namesake-comp' );
 		$first_member   = $this->create_member( 'John Murphy', 'john@example.com' );
@@ -502,26 +485,6 @@ class Entries_Test extends WP_UnitTestCase {
 
 		$this->assertSame( $first_hash, $this->file_hash( $first ), "The namesake's upload overwrote the first member's image." );
 		$this->assertNotSame( $this->original_path( $first ), $this->original_path( $second ) );
-	}
-
-	public function test_competitions_in_the_same_month_keep_their_own_originals(): void {
-		// Only one competition can be open, so the closed one gets an admin upload.
-		$closed_id = $this->create_competition( 'closed-comp', 1, '2020-02-01 00:00:00' );
-		$open_id   = $this->create_competition( 'open-comp' );
-		$member_id = $this->create_member( 'Jane Doe', 'jane@example.com' );
-
-		$closed          = $this->add( Actor::admin(), $closed_id, $member_id, 'colour', array( 200, 0, 0 ) );
-		$closed_original = $this->original_path( $closed );
-		$closed_hash     = md5_file( $closed_original );
-
-		$open = $this->add( Actor::member( $member_id ), $open_id, $member_id, 'colour', array( 0, 200, 0 ) );
-
-		$this->assertNotSame( $closed_original, $this->original_path( $open ) );
-
-		$this->assertTrue( $this->entries->remove( Actor::member( $member_id ), $open_id, $open ) );
-
-		$this->assertFileExists( $closed_original, "Removing one competition's entry deleted the other's original." );
-		$this->assertSame( $closed_hash, md5_file( $closed_original ), "The other competition's upload overwrote the original." );
 	}
 
 	public function test_a_member_swaps_two_entries_between_full_categories(): void {

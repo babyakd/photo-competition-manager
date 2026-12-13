@@ -229,15 +229,13 @@ class Entries {
 			return $directory;
 		}
 
-		// The counter is only in the title when a member may enter more than one image in the category.
-		$counter  = $quota > 1 ? $current_count + 1 : 0;
+		// The title only numbers the image when a member may enter more than one in the category.
 		$username = sanitize_title( $member->name );
-		$title    = $competition->slug . ' - ' . $category . ' - ' . $username . ( $counter > 0 ? ' #' . $counter : '' );
+		$title    = $competition->slug . ' - ' . $category . ' - ' . $username . ( $quota > 1 ? ' #' . ( $current_count + 1 ) : '' );
 
 		$result = $this->image_processor->process(
 			$file,
 			$directory,
-			Image_Processor::random_filename(),
 			$title,
 			// Uninstall finds the plugin's originals by this meta.
 			array(
@@ -817,18 +815,20 @@ class Entries {
 	 * @return array<int, array{path: string, name: string}> Full-size file path and readable_filename(), keyed by attachment ID.
 	 */
 	public function originals( int $competition_id ): array {
-		$entries   = array_filter(
-			$this->images_repo->find_uploads( $competition_id ),
-			static fn( object $entry ): bool => (int) $entry->original_attachment_id > 0
-		);
+		$entries   = $this->images_repo->find_uploads( $competition_id );
 		$members   = $this->members_repo->find_many( array_column( $entries, 'member_id' ) );
 		$originals = array();
 
 		foreach ( $entries as $entry ) {
+			$attachment_id = (int) $entry->original_attachment_id;
+			if ( ! $attachment_id ) {
+				continue;
+			}
+
 			// WordPress keeps a 2560px -scaled copy of a larger upload as the attached file.
-			$path = wp_get_original_image_path( (int) $entry->original_attachment_id );
+			$path = wp_get_original_image_path( $attachment_id );
 			if ( $path && file_exists( $path ) ) {
-				$originals[ (int) $entry->original_attachment_id ] = array(
+				$originals[ $attachment_id ] = array(
 					'path' => $path,
 					'name' => self::readable_filename( $entry, $members[ (int) $entry->member_id ] ?? null ),
 				);
@@ -1262,8 +1262,8 @@ class Entries {
 	/**
 	 * URLs of an entry's image and thumbnail.
 	 *
-	 * Each carries its file's modified time, so an entry replaced by one with the same
-	 * filename isn't shown from the browser's cache.
+	 * Each carries its file's modified time, so a file that changes under the same
+	 * name isn't shown from the browser's cache.
 	 *
 	 * @since 0.4.0
 	 *

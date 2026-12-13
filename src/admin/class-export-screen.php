@@ -280,8 +280,7 @@ class Export_Screen {
 	 * number, or in an interclub competition each image's number within its category. A number
 	 * with more than one image in a category gets a column per image (Image #7a, Image #7b),
 	 * in image ID order, and each category's header names the file in those columns, as the
-	 * originals ZIP does. If a
-	 * column has no entry in a category, it shows 0 for all voters.
+	 * originals ZIP does. If a column has no entry in a category, it shows 0 for all voters.
 	 * Votes for entries that no longer exist are left out.
 	 *
 	 * @since 0.4.0
@@ -302,7 +301,7 @@ class Export_Screen {
 			$random_number = (int) $image->random_number;
 
 			$image_ids_by_cat[ $image->category ][ $random_number ][] = (int) $image->id;
-			$filename_by_id[ (int) $image->id ]                       = Entries::readable_filename( $image, $members[ (int) ( $image->member_id ?? 0 ) ] ?? null );
+			$filename_by_id[ (int) $image->id ]                       = Entries::readable_filename( $image, $members[ (int) $image->member_id ] ?? null );
 			$widths[ $random_number ]                                 = max( $widths[ $random_number ] ?? 0, count( $image_ids_by_cat[ $image->category ][ $random_number ] ) );
 		}
 		ksort( $widths, SORT_NUMERIC );
