@@ -2,10 +2,12 @@
 
 .photo-comp-award {
 	padding: 2px 8px;
-	border-radius: 999px;
-	background: #a8d5ba;
+	border-radius: 12px;
+	/* An award the club added. The default awards have their own colours, whatever they're called. */
+	background: #e3dccf;
 	color: #1d2327;
 	font-weight: 700;
+	overflow-wrap: anywhere;
 }
 
 .photo-comp-award-gold {
@@ -18,4 +20,9 @@
 
 .photo-comp-award-bronze {
 	background: #d99a5b;
+}
+
+.photo-comp-award-honourable_1,
+.photo-comp-award-honourable_2 {
+	background: #a8d5ba;
 }
