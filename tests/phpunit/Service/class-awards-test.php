@@ -1,0 +1,306 @@
+<?php
+/**
+ * Tests for Awards.
+ *
+ * @package PhotoCompetitionManager\Tests\Service
+ */
+
+namespace PhotoCompetitionManager\Tests\Service;
+
+use PhotoCompetitionManager\Repository\Competitions_Repository;
+use PhotoCompetitionManager\Repository\Images_Repository;
+use PhotoCompetitionManager\Service\Awards;
+use PhotoCompetitionManager\Service\Competition_Workflow;
+use PhotoCompetitionManager\Tests\Entry_Fixtures;
+use PhotoCompetitionManager\Tests\Type_Fixtures;
+use PhotoCompetitionManager\Tests\Workflow_Fixtures;
+use WP_UnitTestCase;
+
+/**
+ * @covers \PhotoCompetitionManager\Service\Awards
+ */
+class Awards_Test extends WP_UnitTestCase {
+
+	/**
+	 * The competition, which gives awards.
+	 *
+	 * @var int
+	 */
+	private $competition_id;
+
+	public function set_up(): void {
+		parent::set_up();
+
+		$this->competition_id = (int) ( new Competitions_Repository() )->create(
+			array(
+				'type_id'   => Type_Fixtures::id(),
+				'title'     => 'Awards Night',
+				'slug'      => 'awards-night',
+				'open_date' => '2020-01-01 00:00:00',
+				'settings'  => array(
+					'categories' => array(
+						array(
+							'slug'  => 'colour',
+							'label' => 'Colour',
+							'quota' => 1,
+						),
+					),
+					'voting'     => array( 'give_awards' => true ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * @dataProvider scores_and_shortlists
+	 *
+	 * @param int[] $scores      Each image's total score.
+	 * @param int[] $shortlisted The shortlist's scores, in its order.
+	 */
+	public function test_the_shortlist_takes_every_image_at_each_score_until_there_are_five( array $scores, array $shortlisted ): void {
+		$this->enter( $scores );
+
+		$this->assertSame( $shortlisted, array_column( $this->group()['shortlist'], 'total_score' ) );
+	}
+
+	/**
+	 * @return array<string, array{0: int[], 1: int[]}>
+	 */
+	public function scores_and_shortlists(): array {
+		return array(
+			'five tied on top'                    => array( array( 9, 9, 9, 9, 9, 8 ), array( 9, 9, 9, 9, 9 ) ),
+			'four on top and three on the second' => array( array( 8, 9, 9, 8, 9, 9, 8, 7 ), array( 9, 9, 9, 9, 8, 8, 8 ) ),
+			'six tied on top'                     => array( array( 9, 9, 9, 9, 9, 9, 8 ), array( 9, 9, 9, 9, 9, 9 ) ),
+			'fewer than five images'              => array( array( 5, 9, 7 ), array( 9, 7, 5 ) ),
+		);
+	}
+
+	public function test_an_award_given_is_kept(): void {
+		list( $first, $second ) = $this->enter( array( 9, 8 ) );
+
+		$this->assertTrue( $this->give( 'silver', $first ) );
+		$this->assertTrue( $this->give( 'honourable_2', $second ) );
+
+		$this->assertSame(
+			array(
+				'gold'         => null,
+				'silver'       => $first,
+				'bronze'       => null,
+				'honourable_1' => null,
+				'honourable_2' => $second,
+			),
+			$this->held()
+		);
+	}
+
+	public function test_giving_an_image_a_second_award_moves_it(): void {
+		list( $image ) = $this->enter( array( 9, 8 ) );
+		$this->give( 'gold', $image );
+
+		$this->give( 'bronze', $image );
+
+		$this->assertSame( array( 'bronze' => $image ), array_filter( $this->held() ) );
+	}
+
+	public function test_an_award_given_to_another_image_leaves_the_first_without_one(): void {
+		list( $first, $second ) = $this->enter( array( 9, 8 ) );
+		$this->give( 'gold', $first );
+
+		$this->give( 'gold', $second );
+		$this->assertSame( array( 'gold' => $second ), array_filter( $this->held() ) );
+
+		$this->assertTrue( $this->give( 'gold', 0 ) );
+		$this->assertSame( array(), array_filter( $this->held() ), 'Giving it to no image empties it.' );
+	}
+
+	public function test_each_grade_has_its_own_awards(): void {
+		list( $beginner ) = $this->enter( array( 9 ) );
+		list( $advanced ) = $this->enter( array( 5 ), 'advanced' );
+
+		$this->give( 'gold', $beginner );
+		$this->give( 'gold', $advanced, 'advanced' );
+
+		$this->assertSame( $beginner, $this->held()['gold'] );
+		$this->assertSame( $advanced, $this->held( 'advanced' )['gold'] );
+	}
+
+	public function test_only_an_image_on_the_shortlist_can_be_given_an_award(): void {
+		list( , , , , , $sixth ) = $this->enter( array( 9, 9, 9, 9, 8, 7 ) );
+		list( $advanced )        = $this->enter( array( 9 ), 'advanced' );
+
+		$this->assertWPError( $this->give( 'gold', $sixth ) );
+		$this->assertWPError( $this->give( 'gold', $advanced ), 'It is in another grade.' );
+		$this->assertSame( array(), array_filter( $this->held() ) );
+	}
+
+	public function test_a_competition_that_doesnt_give_awards_refuses_them(): void {
+		list( $image ) = $this->enter( array( 9 ) );
+		$this->stop_giving_awards();
+
+		$this->assertWPError( $this->give( 'gold', $image ) );
+	}
+
+	public function test_results_cant_be_published_until_every_grade_has_its_awards(): void {
+		$beginners = $this->enter( array( 9, 8, 7, 6, 5, 4 ) );
+		$advanced  = $this->enter( array( 9, 8 ), 'advanced' );
+		Workflow_Fixtures::close_uploads( $this->competition_id );
+
+		foreach ( Awards::AWARDS as $index => $award ) {
+			$this->give( $award, $beginners[ $index ] );
+		}
+		$this->give( 'gold', $advanced[0], 'advanced' );
+
+		$refused = $this->workflow()->publish_results( $this->competition_id );
+		$this->assertWPError( $refused );
+		$this->assertStringContainsString( 'Colour: Advanced (1/2)', $refused->get_error_message() );
+		$this->assertStringNotContainsString( 'Beginner', $refused->get_error_message() );
+		$this->assertFalse( $this->workflow()->results_published( $this->competition() ) );
+
+		// With two images, two awards are all it can give, whichever they are.
+		$this->give( 'honourable_1', $advanced[1], 'advanced' );
+		$this->assertTrue( $this->workflow()->publish_results( $this->competition_id ) );
+	}
+
+	public function test_without_awards_results_publish_as_before(): void {
+		$this->enter( array( 9 ) );
+		$this->stop_giving_awards();
+		Workflow_Fixtures::close_uploads( $this->competition_id );
+
+		$this->assertTrue( $this->workflow()->publish_results( $this->competition_id ) );
+	}
+
+	public function test_awards_are_locked_once_results_have_been_published_even_if_hidden_again(): void {
+		list( $first, $second ) = $this->enter( array( 9, 8 ) );
+		$this->give( 'gold', $first );
+		$this->give( 'silver', $second );
+		Workflow_Fixtures::publish_results( $this->competition_id );
+
+		$this->assertWPError( $this->give( 'gold', $second ) );
+
+		$this->assertTrue( $this->workflow()->unpublish_results( $this->competition_id ) );
+		$this->assertWPError( $this->give( 'gold', $second ) );
+		$this->assertSame( $first, $this->held()['gold'] );
+	}
+
+	/**
+	 * An award whose image has since been disqualified can't be given to
+	 * another, so it mustn't keep results from being published again.
+	 */
+	public function test_results_hidden_after_publishing_can_be_published_again_though_an_awarded_image_is_gone(): void {
+		list( $first, $second ) = $this->enter( array( 9, 8, 7, 6, 5, 4 ) );
+		foreach ( array_combine( Awards::AWARDS, array_column( array_column( $this->group()['shortlist'], 'image' ), 'id' ) ) as $award => $id ) {
+			$this->give( $award, (int) $id );
+		}
+		Workflow_Fixtures::publish_results( $this->competition_id );
+		$this->workflow()->unpublish_results( $this->competition_id );
+		( new Images_Repository() )->update_entry_status( $first, 'disqualified' );
+
+		$this->assertTrue( $this->workflow()->publish_results( $this->competition_id ) );
+		$this->assertSame( $second, $this->held()['silver'] );
+	}
+
+	public function test_clearing_a_categorys_votes_clears_its_awards(): void {
+		list( $image ) = $this->enter( array( 9, 8 ) );
+		$this->give( 'gold', $image );
+
+		$this->workflow()->reset_category( $this->competition_id, 'colour', false );
+		$this->assertSame( $image, $this->held()['gold'], 'Its votes are kept, and so are its awards.' );
+
+		$this->workflow()->reset_category( $this->competition_id, 'colour', true );
+		$this->assertNull( $this->held()['gold'] );
+	}
+
+	public function test_clearing_the_competitions_votes_clears_its_awards(): void {
+		list( $image ) = $this->enter( array( 9, 8 ) );
+		$this->give( 'gold', $image );
+
+		$this->workflow()->reset_competition( $this->competition_id );
+
+		$this->assertNull( $this->held()['gold'] );
+	}
+
+	/**
+	 * Turn the competition's Give awards off.
+	 */
+	private function stop_giving_awards(): void {
+		$settings = json_decode( $this->competition()->settings, true );
+
+		$settings['voting']['give_awards'] = false;
+		( new Competitions_Repository() )->update( $this->competition_id, array( 'settings' => $settings ) );
+	}
+
+	/**
+	 * The competition, fresh from the database.
+	 *
+	 * @return object
+	 */
+	private function competition(): object {
+		return ( new Competitions_Repository() )->find( $this->competition_id );
+	}
+
+	/**
+	 * The workflow that stores the awards.
+	 *
+	 * @return Competition_Workflow
+	 */
+	private function workflow(): Competition_Workflow {
+		return new Competition_Workflow();
+	}
+
+	/**
+	 * Give an award, or empty it.
+	 *
+	 * @param string $award    Award.
+	 * @param int    $entry_id Entry to give it to, or 0 to empty it.
+	 * @param string $grade    Grade slug.
+	 * @return true|\WP_Error
+	 */
+	private function give( string $award, int $entry_id, string $grade = 'beginner' ) {
+		return ( new Awards() )->give( $this->competition_id, 'colour', $grade, $award, $entry_id );
+	}
+
+	/**
+	 * Who holds each of a grade's awards.
+	 *
+	 * @param string $grade Grade slug.
+	 * @return array<string, int|null> Award => entry ID.
+	 */
+	private function held( string $grade = 'beginner' ): array {
+		return array_map( static fn( ?array $entry ) => $entry ? (int) $entry['image']->id : null, $this->group( $grade )['awards'] );
+	}
+
+	/**
+	 * Enter an image by a new Beginner for each score.
+	 *
+	 * @param int[]  $scores Each image's total score.
+	 * @param string $grade  Their grade.
+	 * @return int[] Entry IDs, in the same order.
+	 */
+	private function enter( array $scores, string $grade = 'beginner' ): array {
+		static $n = 0;
+
+		$ids = array();
+		foreach ( $scores as $score ) {
+			++$n;
+			$ids[] = Entry_Fixtures::insert_scored_entry( $this->competition_id, 'colour', 'Entrant ' . $n, $grade, array( $score ) );
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * The competition's awards groups, or the one for a grade.
+	 *
+	 * @param string $grade Grade slug.
+	 * @return array<string, mixed>
+	 */
+	private function group( string $grade = 'beginner' ): array {
+		foreach ( ( new Awards() )->groups( $this->competition() ) as $group ) {
+			if ( $grade === $group['grade'] ) {
+				return $group;
+			}
+		}
+
+		$this->fail( 'No awards for that grade.' );
+	}
+}

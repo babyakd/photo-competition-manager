@@ -663,11 +663,14 @@ class Competition_Workflow {
 	}
 
 	/**
-	 * Whether results may be published: uploads are closed and no category
-	 * is accepting votes.
+	 * Whether results may be published: uploads are closed, no category is
+	 * accepting votes, and every award is given when the competition gives
+	 * them. Locked awards can't be added to, so they're not checked again.
+	 *
+	 * @since 0.7.0 Requires the awards.
 	 *
 	 * @param object $competition Competition row.
-	 * @return true|WP_Error 'uploads_open' or 'voting_open'.
+	 * @return true|WP_Error 'uploads_open', 'voting_open' or 'awards_missing'.
 	 */
 	public function can_publish_results( object $competition ) {
 		if ( ! $this->uploads_closed( $competition ) ) {
@@ -676,6 +679,20 @@ class Competition_Workflow {
 
 		if ( ! empty( $this->categories_accepting_votes( $competition ) ) ) {
 			return new WP_Error( 'voting_open', __( 'Close voting before publishing results.', 'photo-competition-manager' ) );
+		}
+
+		if ( true === $this->can_change_awards( $competition ) ) {
+			$missing = ( new Awards( $this->ranking(), $this ) )->missing( $competition );
+			if ( $missing ) {
+				return new WP_Error(
+					'awards_missing',
+					sprintf(
+						/* translators: %s: categories and grades with how many of their awards are given, e.g. "Colour: Beginner (3/5) and Mono: Advanced (0/5)". */
+						__( 'Give every award on the Awards page before publishing results. Still missing some: %s.', 'photo-competition-manager' ),
+						wp_sprintf( '%l', $missing )
+					)
+				);
+			}
 		}
 
 		return true;
@@ -738,6 +755,62 @@ class Competition_Workflow {
 	 */
 	public function unpublish_results( int $competition_id ) {
 		return $this->set_flag( $competition_id, 'results_published', false, array( $this, 'can_unpublish_results' ) );
+	}
+
+	/**
+	 * The judges' awards, whether or not each entry is still judged. Awards
+	 * groups them by category and grade.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @return array<int, string> Entry ID => one of Awards::AWARDS.
+	 */
+	public function awards( object $competition ): array {
+		return $this->state( $competition )['awards'];
+	}
+
+	/**
+	 * Whether the judges' awards may change: the competition gives awards,
+	 * and its results have never been published. Hiding them again doesn't
+	 * unlock the awards.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @return true|WP_Error 'no_awards' or 'awards_locked'.
+	 */
+	public function can_change_awards( object $competition ) {
+		if ( ! Awards::enabled( $competition ) ) {
+			return new WP_Error( 'no_awards', __( 'This competition doesn\'t give awards.', 'photo-competition-manager' ) );
+		}
+
+		if ( $this->state( $competition )['awards_locked'] ) {
+			return new WP_Error( 'awards_locked', __( 'Results have been published, so the awards can\'t change.', 'photo-competition-manager' ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Change entries' awards. Awards::give() works out the changes, so that
+	 * each award in a category and grade goes to one entry.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param int                     $competition_id Competition ID.
+	 * @param array<int, string|null> $changes        Entry ID => one of Awards::AWARDS, or null for none.
+	 * @return true|WP_Error See can_change_awards().
+	 */
+	public function change_awards( int $competition_id, array $changes ) {
+		return $this->transition(
+			$competition_id,
+			array( $this, 'can_change_awards' ),
+			function ( array $state ) use ( $changes ) {
+				$state['awards'] = array_filter( array_replace( $state['awards'], $changes ) );
+				return $state;
+			}
+		);
 	}
 
 	/**
@@ -1186,7 +1259,8 @@ class Competition_Workflow {
 
 	/**
 	 * Reset a category to not started, optionally clearing its votes and
-	 * voting tokens. Reset is the escape hatch, so it's always allowed.
+	 * voting tokens, and with them the awards picked from its scores, unless
+	 * they're locked. Reset is the escape hatch, so it's always allowed.
 	 *
 	 * @param int    $competition_id Competition ID.
 	 * @param string $category_slug  Category slug.
@@ -1197,8 +1271,11 @@ class Competition_Workflow {
 		$result = $this->transition(
 			$competition_id,
 			fn( $competition ) => $this->check_category( $competition, $category_slug ),
-			function ( array $state ) use ( $category_slug ) {
+			function ( array $state ) use ( $competition_id, $category_slug, $clear_votes ) {
 				unset( $state['stages'][ $category_slug ], $state['links_sent'][ $category_slug ] );
+				if ( $clear_votes && $state['awards'] && ! $state['awards_locked'] ) {
+					$state['awards'] = array_diff_key( $state['awards'], array_column( $this->images->find_uploads( $competition_id, $category_slug ), 'id', 'id' ) );
+				}
 				return $state;
 			}
 		);
@@ -1213,8 +1290,8 @@ class Competition_Workflow {
 
 	/**
 	 * Reset every category to not started, and by default delete all the
-	 * competition's votes and voting tokens. Uploads and results stay as
-	 * they are.
+	 * competition's votes and voting tokens, and with them its awards, unless
+	 * they're locked. Uploads and results stay as they are.
 	 *
 	 * @since 0.7.0 Can keep the votes.
 	 *
@@ -1226,9 +1303,12 @@ class Competition_Workflow {
 		$result = $this->transition(
 			$competition_id,
 			fn() => true,
-			function ( array $state ) {
+			function ( array $state ) use ( $clear_votes ) {
 				$state['stages']     = array();
 				$state['links_sent'] = array();
+				if ( $clear_votes && ! $state['awards_locked'] ) {
+					$state['awards'] = array();
+				}
 				return $state;
 			}
 		);
@@ -1542,7 +1622,7 @@ class Competition_Workflow {
 	 * Read the stored workflow, filling in a new competition's empty state.
 	 *
 	 * @param object $competition Competition row.
-	 * @return array{uploads_closed: bool, results_published: bool, stages: array<string, string>, links_sent: array<string, string>, upload_links_sent_on_open: string|null, announced: array{at: string, job_id: string, count: int, earlier: array<int, array{at: string, count: int}>}|null, finalised: bool, run: array<string, array<int, int>>, left_out: int[]}
+	 * @return array{uploads_closed: bool, results_published: bool, stages: array<string, string>, links_sent: array<string, string>, upload_links_sent_on_open: string|null, announced: array{at: string, job_id: string, count: int, earlier: array<int, array{at: string, count: int}>}|null, finalised: bool, run: array<string, array<int, int>>, left_out: int[], awards: array<int, string>, awards_locked: bool}
 	 */
 	private function state( object $competition ): array {
 		$stored = json_decode( (string) ( $competition->workflow ?? '' ), true );
@@ -1582,6 +1662,9 @@ class Competition_Workflow {
 			'finalised'                 => $finalised,
 			'run'                       => $run,
 			'left_out'                  => $left_out,
+			'awards'                    => array_filter( is_array( $stored['awards'] ?? null ) ? $stored['awards'] : array(), fn( $award ) => in_array( $award, Awards::AWARDS, true ) ),
+			// Published results lock the awards for good: hiding them saves this as true.
+			'awards_locked'             => ! empty( $stored['awards_locked'] ) || ! empty( $stored['results_published'] ),
 		);
 	}
 }
