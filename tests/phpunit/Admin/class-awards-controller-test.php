@@ -69,6 +69,12 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 		$this->advanced_entry = Entry_Fixtures::insert_scored_entry( $this->competition_id, 'colour', 'Cat Advanced', 'advanced', array( 7 ) );
 	}
 
+	public function tear_down(): void {
+		$this->remove_entry_files();
+
+		parent::tear_down();
+	}
+
 	public function test_the_page_shows_a_grades_shortlist_best_first_without_names(): void {
 		$this->write_entry_files( $this->entries[0] );
 
