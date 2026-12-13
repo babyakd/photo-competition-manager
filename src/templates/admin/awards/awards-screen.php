@@ -69,7 +69,7 @@ if ( $data['regraded'] ) {
 }
 
 if ( ! $data['locked'] ) {
-	echo '<p>' . esc_html__( 'Click an award under an image to give it, and again to take it away. If another image has that award, the two swap awards, or it moves when this image has none. Click an image to see it larger. With an image selected, the keys G, S, B and H give awards too. Changes are saved straight away.', 'photo-competition-manager' ) . '</p>';
+	echo '<p>' . esc_html__( 'Click an award under an image to give it, and again to take it away. Images without an award have a red line around them. If another image has that award, the two swap awards, or it moves when this image has none. Click an image to see it larger. With an image selected, the keys G, S, B and H give awards too. Changes are saved straight away.', 'photo-competition-manager' ) . '</p>';
 }
 
 echo '<div class="photo-comp-awards-app" data-ajax-url="' . esc_url( $data['ajax_url'] ) . '" data-action="' . esc_attr( $data['ajax_action'] ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'photo_comp_awards_' . $data['competition_id'] ) ) . '" data-competition-id="' . esc_attr( (string) $data['competition_id'] ) . '" data-category="' . esc_attr( $data['category'] ) . '" data-grade="' . esc_attr( $data['grade'] ) . '" data-failed="' . esc_attr__( 'That change couldn\'t be saved. Check your connection and try again, or reload the page.', 'photo-competition-manager' ) . '">';

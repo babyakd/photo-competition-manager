@@ -107,11 +107,18 @@
 
 .photo-comp-awards-image {
 	margin: 0;
+	/* Always there, so an image doesn't change size when it gets an award. */
+	border: 2px solid transparent;
 	border-radius: 6px;
 	overflow: hidden;
 	background: #fff;
 	/* Focused from the keyboard, it stops below the summary. */
 	scroll-margin-top: 170px;
+}
+
+/* Without an award, it has the voting page's red line. Not once the awards are locked. */
+.photo-comp-awards-image:has([data-award]:enabled):not(:has([aria-pressed="true"], .is-saving)) {
+	border-color: #dc3545;
 }
 
 .photo-comp-awards-open {
