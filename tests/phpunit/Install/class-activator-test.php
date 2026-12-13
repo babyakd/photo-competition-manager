@@ -20,6 +20,7 @@ use PhotoCompetitionManager\Repository\Logs_Repository;
 use PhotoCompetitionManager\Repository\Member_Meta;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Recorded_Results_Repository;
+use PhotoCompetitionManager\Repository\Registrations_Repository;
 use PhotoCompetitionManager\Repository\Upload_Token_Repository;
 use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Support\Competition_Settings;
@@ -991,7 +992,49 @@ class Activator_Test extends WP_UnitTestCase {
 
 		$this->assertSame( array(), preg_grep( '/^(CREATE|ALTER|DESCRIBE)/i', $this->ddl ) );
 		$this->assertSame( "{$wpdb->prefix}photocomp_membermeta", $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', "{$wpdb->prefix}photocomp_membermeta" ) ) );
-		$this->assertSame( 17, (int) get_option( 'photo_comp_db_version' ) );
+		$this->assertSame( Activator::DB_VERSION, (int) get_option( 'photo_comp_db_version' ) );
+	}
+
+	/**
+	 * Someone who signed up before the box existed didn't opt out.
+	 */
+	public function test_upgrade_to_18_keeps_waiting_registrations_as_not_opted_out(): void {
+		global $wpdb;
+
+		// The registrations table as version 17 left it.
+		$this->shadowed = $wpdb->prefix . 'photocomp_registrations';
+		$wpdb->query(
+			"CREATE TEMPORARY TABLE {$this->shadowed} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				competition_id BIGINT UNSIGNED NOT NULL,
+				name VARCHAR(191) NOT NULL,
+				email VARCHAR(191) NOT NULL,
+				grade VARCHAR(100) NOT NULL,
+				token_hash CHAR(64) NOT NULL,
+				expires_at DATETIME NOT NULL,
+				created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				PRIMARY KEY  (id),
+				UNIQUE KEY token_hash (token_hash)
+			) {$wpdb->get_charset_collate()}"
+		);
+		$registrations = new Registrations_Repository();
+		$registrations->create(
+			array(
+				'competition_id' => 7,
+				'name'           => '',
+				'email'          => 'waiting@example.com',
+				'grade'          => '',
+				'token_hash'     => str_repeat( 'a', 64 ),
+				'expires_at'     => '2099-01-01 00:00:00',
+				'created_at'     => '2026-01-01 00:00:00',
+			)
+		);
+		update_option( 'photo_comp_db_version', 17 );
+
+		Activator::maybe_upgrade();
+
+		$this->assertSame( '0', (string) $registrations->find_by_email( 'waiting@example.com' )[0]->stop_announcements );
+		$this->assertSame( Activator::DB_VERSION, (int) get_option( 'photo_comp_db_version' ) );
 	}
 
 	public function test_upgrade_to_17_deletes_originals_zips_that_cancelled_downloads_left_in_uploads(): void {
