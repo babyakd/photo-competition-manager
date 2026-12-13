@@ -1698,17 +1698,7 @@ class Competitions_Controller_Test extends Admin_Controller_Test_Case {
 
 		$this->assertSame( 10, $this->settings( $id )['upload']['max_file_size_mb'] );
 
-		$this->set_query(
-			array(
-				'action'      => 'edit',
-				'competition' => (string) $id,
-				'tab'         => 'settings',
-			)
-		);
-		ob_start();
-		$this->controller->render();
-		$html = (string) ob_get_clean();
-
+		$html = $this->render_settings_tab( $id );
 		$this->assertMatchesRegularExpression( '/name="max_file_size_mb"[^>]* value="10"/', $html );
 	}
 

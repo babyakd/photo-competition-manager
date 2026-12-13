@@ -1789,8 +1789,12 @@ class Competition_Workflow {
 				: array();
 		}
 
-		// An award no longer on the competition's list counts as not given.
-		$names = Awards::names( $competition );
+		// An award no longer on the competition's list counts as not given. Most competitions have none, so the list isn't read for them.
+		$awards = is_array( $stored['awards'] ?? null ) ? $stored['awards'] : array();
+		if ( $awards ) {
+			$names  = Awards::names( $competition );
+			$awards = array_filter( $awards, fn( $award ) => isset( $names[ $award ] ) );
+		}
 
 		// Only a finalised competition left anyone out.
 		$left_out = $finalised && is_array( $stored['left_out'] ?? null ) ? array_values( array_filter( $stored['left_out'], 'is_int' ) ) : array();
@@ -1805,7 +1809,7 @@ class Competition_Workflow {
 			'finalised'                 => $finalised,
 			'run'                       => $run,
 			'left_out'                  => $left_out,
-			'awards'                    => array_filter( is_array( $stored['awards'] ?? null ) ? $stored['awards'] : array(), fn( $award ) => isset( $names[ $award ] ) ),
+			'awards'                    => $awards,
 			// Published results lock the awards for good: hiding them saves this as true.
 			'awards_locked'             => ! empty( $stored['awards_locked'] ) || ! empty( $stored['results_published'] ),
 			'awards_grades'             => is_array( $stored['awards_grades'] ?? null ) ? $stored['awards_grades'] : array(),

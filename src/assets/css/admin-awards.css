@@ -240,30 +240,9 @@ button.photo-comp-awards-open {
 .photo-comp-awards-choice[aria-pressed="true"],
 .photo-comp-awards-choice.is-saving {
 	border: 2px solid #1d2327;
-	background: #e3dccf;
+	/* The badge's colour, from awards.css. */
+	background: var(--photo-comp-award-colour, #e3dccf);
 	font-weight: 700;
-}
-
-.photo-comp-awards-choice-gold[aria-pressed="true"],
-.photo-comp-awards-choice-gold.is-saving {
-	background: #f5c542;
-}
-
-.photo-comp-awards-choice-silver[aria-pressed="true"],
-.photo-comp-awards-choice-silver.is-saving {
-	background: #c9ced6;
-}
-
-.photo-comp-awards-choice-bronze[aria-pressed="true"],
-.photo-comp-awards-choice-bronze.is-saving {
-	background: #d99a5b;
-}
-
-.photo-comp-awards-choice-honourable_1[aria-pressed="true"],
-.photo-comp-awards-choice-honourable_1.is-saving,
-.photo-comp-awards-choice-honourable_2[aria-pressed="true"],
-.photo-comp-awards-choice-honourable_2.is-saving {
-	background: #a8d5ba;
 }
 
 .photo-comp-awards-choice.is-saving {

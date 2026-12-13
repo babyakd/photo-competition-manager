@@ -650,9 +650,7 @@ class Competitions_Controller {
 				$allowed = $this->workflow->can_add_or_remove_awards( $existing_competition );
 
 				if ( is_wp_error( $allowed ) ) {
-					add_settings_error( 'photo_competition_manager', $allowed->get_error_code(), $allowed->get_error_message(), 'error' );
-
-					$this->redirect_with_settings_errors( $this->settings_tab_url( $competition_id ) );
+					$this->notice_and_redirect( 'photo_competition_manager', $allowed, '', '', $this->settings_tab_url( $competition_id ) );
 				}
 			}
 

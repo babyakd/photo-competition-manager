@@ -34,7 +34,7 @@ $award_buttons = static function ( string $held ) use ( $data ): void {
 
 	echo '<div class="photo-comp-awards-choices" role="group" aria-label="' . esc_attr__( 'Award', 'photo-competition-manager' ) . '">';
 	foreach ( $data['award_names'] as $award => $name ) {
-		// Its number key, which admin-awards.js works out the same way: 0 is the tenth.
+		// The number key that gives it: 0 is the tenth.
 		$key = ( ++$position ) % 10;
 		echo '<button type="button" class="photo-comp-awards-choice photo-comp-awards-choice-' . esc_attr( $award ) . '" data-award="' . esc_attr( $award ) . '" aria-pressed="' . ( $award === $held ? 'true' : 'false' ) . '" aria-keyshortcuts="' . esc_attr( (string) $key ) . '"' . disabled( $data['locked'], true, false ) . '>' . esc_html( $name ) . '</button>';
 	}

@@ -15,7 +15,7 @@ HTMLDialogElement.prototype.close = function () {
 
 const AWARDS = [ 'gold', 'silver', 'bronze', 'honourable_1', 'honourable_2', 'otter', 'badger', 'fox', 'hare', 'wren' ];
 
-const choices = () => `<div>${ AWARDS.map( ( award ) => `<button type="button" data-award="${ award }" aria-pressed="false">${ award }</button>` ).join( '' ) }</div>`;
+const choices = () => `<div>${ AWARDS.map( ( award, index ) => `<button type="button" data-award="${ award }" aria-pressed="false" aria-keyshortcuts="${ ( index + 1 ) % 10 }">${ award }</button>` ).join( '' ) }</div>`;
 
 /**
  * What the server renders and returns for some awards.

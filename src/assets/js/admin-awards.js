@@ -234,8 +234,7 @@ document.addEventListener( 'DOMContentLoaded', function () {
 		}
 
 		const step = { ArrowLeft: -1, ArrowRight: 1 }[ e.key ];
-		// The button a number key presses: 1 the first, and 0 the tenth.
-		const award = image.querySelectorAll( '[data-award]' )[ '1234567890'.indexOf( e.key ) ];
+		const award = Array.from( image.querySelectorAll( '[data-award]' ) ).find( ( button ) => button.getAttribute( 'aria-keyshortcuts' ) === e.key );
 		if ( step && image === preview ) {
 			e.preventDefault();
 			showImage( previewed + step );
