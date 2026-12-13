@@ -217,7 +217,7 @@ Admins can upload or replace images for any member directly from the dashboard.
 | **Responsiveness** | Upload and voting pages optimized for mobile. |
 | **Accessibility** | Compliant with WCAG 2.1 AA where feasible. |
 | **Localization** | Strings translatable via `.pot` file. |
-| **Data Privacy** | Store only name, email, grade and their email and display choices for members; no external data sharing. WordPress's Export and Erase Personal Data tools cover members, and the plugin suggests privacy-policy text in the Policy Guide. |
+| **Data Privacy** | Store only name, email, grade and their email and display choices for members; no external data sharing. WordPress's Export and Erase Personal Data tools cover members, and the plugin suggests privacy-policy text in the Policy Guide. Export and deletion match password votes by current name alone, ignoring case, accents and surrounding spaces. Votes under a different or earlier name are missed and keep the name typed. People with the same name cannot be distinguished. Votes cast with emailed links are unaffected. |
 
 ---
 
