@@ -100,7 +100,7 @@ echo '<label for="click_image_to_zoom">';
 echo '<input type="checkbox" id="click_image_to_zoom" name="click_image_to_zoom" value="1"' . checked( $data['click_to_zoom'], true, false ) . ' />';
 echo ' ' . esc_html__( 'Click image to zoom on voting form', 'photo-competition-manager' );
 echo '</label><br />';
-echo '<span class="description">' . esc_html__( 'When enabled, images in the voting form can be clicked to open full-size in a new tab. When disabled, images are not clickable to prevent accidental navigation. Recommended: off for touch devices.', 'photo-competition-manager' ) . '</span>';
+echo '<span class="description">' . esc_html__( 'When enabled, images in the voting form can be clicked to open full-size in a new tab. When disabled, images are not clickable to prevent accidental navigation. Recommended: off for touch devices.', 'photo-competition-manager' ) . ' ' . esc_html__( 'Judges, and members when several categories take votes at once, can always open images full screen on the voting page, whatever this is set to.', 'photo-competition-manager' ) . '</span>';
 echo '</p>';
 
 echo '<p>';

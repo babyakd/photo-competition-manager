@@ -794,6 +794,102 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'photo_competition_request_voting_token', $html );
 	}
 
+	/**
+	 * Change the competition's voting settings, keeping the rest.
+	 *
+	 * @param array $voting Voting settings to change.
+	 */
+	private function update_voting( array $voting ): void {
+		$repo     = new Competitions_Repository();
+		$settings = json_decode( $this->competition->settings, true );
+
+		$settings['voting'] = array_merge( $settings['voting'], $voting );
+		$repo->update( (int) $this->competition->id, array( 'settings' => $settings ) );
+		$this->competition = $repo->find( (int) $this->competition->id );
+	}
+
+	/**
+	 * Whether a rendered ballot is a voting gallery, and where its first image links to.
+	 *
+	 * @param string $html Rendered shortcode output.
+	 * @return array{gallery: bool, link: bool} link: the image links to its full size.
+	 */
+	private function ballot_images( string $html ): array {
+		$tags = new \WP_HTML_Tag_Processor( $html );
+		$this->assertTrue( $tags->next_tag( array( 'class_name' => 'voting-form' ) ), 'No ballot' );
+		$gallery = (bool) $tags->has_class( 'voting-gallery' );
+
+		return array(
+			'gallery' => $gallery,
+			'link'    => $tags->next_tag( array( 'class_name' => 'image-link' ) ) && str_contains( (string) $tags->get_attribute( 'href' ), 'photocomp' ),
+		);
+	}
+
+	/**
+	 * "Click image to zoom", off and on.
+	 *
+	 * @return array<string, array{0: bool}>
+	 */
+	public function zoom_settings(): array {
+		return array(
+			'zoom off' => array( false ),
+			'zoom on'  => array( true ),
+		);
+	}
+
+	/**
+	 * @dataProvider zoom_settings
+	 *
+	 * @param bool $zoom Whether "Click image to zoom" is on.
+	 */
+	public function test_a_judge_gets_the_voting_gallery_whatever_the_zoom_setting( bool $zoom ): void {
+		$_GET['judge'] = $this->make_judged_with_judge();
+		$this->update_voting( array( 'click_image_to_zoom' => $zoom ) );
+		$this->write_entry_files( $this->images['colour'] );
+		$this->view_page();
+
+		$this->assertSame(
+			array(
+				'gallery' => true,
+				'link'    => true,
+			),
+			$this->ballot_images( $this->shortcode->render() )
+		);
+	}
+
+	public function test_a_link_voter_gets_the_voting_gallery_when_several_categories_take_votes_at_once(): void {
+		$this->update_voting( array( 'several_categories' => true ) );
+		$this->write_entry_files( $this->images['colour'] );
+		$_GET['token'] = $this->issue_token( $this->make_member( 'active@example.com', true ) );
+
+		$this->assertSame(
+			array(
+				'gallery' => true,
+				'link'    => true,
+			),
+			$this->ballot_images( $this->shortcode->render() )
+		);
+	}
+
+	/**
+	 * @dataProvider zoom_settings
+	 *
+	 * @param bool $zoom Whether "Click image to zoom" is on.
+	 */
+	public function test_a_member_voting_one_category_at_a_time_gets_the_plain_grid_and_the_zoom_setting( bool $zoom ): void {
+		$this->update_voting( array( 'click_image_to_zoom' => $zoom ) );
+		$this->write_entry_files( $this->images['colour'] );
+		$_GET['token'] = $this->issue_token( $this->make_member( 'active@example.com', true ) );
+
+		$this->assertSame(
+			array(
+				'gallery' => false,
+				'link'    => $zoom,
+			),
+			$this->ballot_images( $this->shortcode->render() )
+		);
+	}
+
 	public function test_a_judge_who_scored_one_open_category_is_shown_the_next(): void {
 		$token    = $this->make_judged_with_judge();
 		$repo     = new Competitions_Repository();

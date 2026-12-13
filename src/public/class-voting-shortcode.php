@@ -602,9 +602,10 @@ class Voting_Shortcode {
 		$labels        = Competition_Settings::category_labels( $settings );
 
 		// Get score matrix, UI type, and image click setting.
-		$score_matrix        = $voting_config['score_matrix'];
-		$click_image_to_zoom = $voting_config['click_image_to_zoom'] ?? false;
-		$voting_ui_type      = Competition_Settings::get_voting_ui_type( $settings );
+		$score_matrix       = $voting_config['score_matrix'];
+		$is_gallery         = $this->is_gallery( $competition );
+		$link_to_full_image = $is_gallery || ! empty( $voting_config['click_image_to_zoom'] );
+		$voting_ui_type     = Competition_Settings::get_voting_ui_type( $settings );
 
 		?>
 		<div class="photo-comp-voting">
@@ -723,6 +724,9 @@ class Voting_Shortcode {
 					);
 				?>
 					</p>
+					<?php if ( $is_gallery ) : ?>
+					<p><?php esc_html_e( 'Select an image to see it full screen and score it there. Move between images with the arrow keys, a swipe or the buttons.', 'photo-competition-manager' ); ?></p>
+					<?php endif; ?>
 					<p><strong><?php echo esc_html( $view['instructions_rule'] ); ?></strong></p>
 					<?php if ( $view['anonymity_notice'] ) : ?>
 					<p class="anonymity-notice" style="color: #666; font-style: italic;">
@@ -732,7 +736,7 @@ class Voting_Shortcode {
 				</div>
 
 				<!-- Voting form -->
-				<form method="post" class="voting-form" id="voting-form">
+				<form method="post" class="voting-form<?php echo $is_gallery ? ' voting-gallery' : ''; ?>" id="voting-form">
 					<?php wp_nonce_field( $view['nonce_action'], 'photo_competition_vote_nonce' ); ?>
 					<?php if ( $view['post_category'] ) : ?>
 						<input type="hidden" name="category" value="<?php echo esc_attr( $category ); ?>" />
@@ -752,7 +756,7 @@ class Voting_Shortcode {
 										// translators: %d: image random number.
 										$alt = sprintf( __( 'Image %d', 'photo-competition-manager' ), $image->random_number );
 										?>
-										<?php if ( $click_image_to_zoom ) : ?>
+										<?php if ( $link_to_full_image ) : ?>
 											<a href="<?php echo esc_url( $image_url ); ?>" target="_blank" rel="noopener noreferrer" class="image-link">
 												<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" />
 											</a>
@@ -798,6 +802,19 @@ class Voting_Shortcode {
 			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Whether the ballot is a voting gallery, whose images open full screen:
+	 * for voters who go through them at their own pace, not with the slideshow.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition object.
+	 * @return bool
+	 */
+	private function is_gallery( object $competition ): bool {
+		return Ballots::is_judged( $competition ) || Ballots::takes_several_categories( $competition );
 	}
 
 	/**
@@ -881,11 +898,12 @@ class Voting_Shortcode {
 		);
 
 		// Get score matrix and image click setting.
-		$score_matrix        = $voting_config['score_matrix'];
-		$voting_password     = $voting_config['password'] ?? '';
-		$password_enabled    = '' !== $voting_password;
-		$click_image_to_zoom = $voting_config['click_image_to_zoom'] ?? false;
-		$voting_ui_type      = Competition_Settings::get_voting_ui_type( $settings );
+		$score_matrix       = $voting_config['score_matrix'];
+		$voting_password    = $voting_config['password'] ?? '';
+		$password_enabled   = '' !== $voting_password;
+		$is_gallery         = $this->is_gallery( $competition );
+		$link_to_full_image = $is_gallery || ! empty( $voting_config['click_image_to_zoom'] );
+		$voting_ui_type     = Competition_Settings::get_voting_ui_type( $settings );
 
 		?>
 		<div class="photo-comp-voting">
@@ -964,11 +982,14 @@ class Voting_Shortcode {
 				<p>
 					<?php esc_html_e( 'You can assign the same score to multiple images.', 'photo-competition-manager' ); ?>
 				</p>
+					<?php if ( $is_gallery ) : ?>
+				<p><?php esc_html_e( 'Select an image to see it full screen and score it there. Move between images with the arrow keys, a swipe or the buttons.', 'photo-competition-manager' ); ?></p>
+				<?php endif; ?>
 				<p><strong><?php esc_html_e( 'You must vote for all images to submit your votes.', 'photo-competition-manager' ); ?></strong></p>
 			</div>
 
 						<!-- Voting form -->
-						<form method="post" class="voting-form">
+						<form method="post" class="voting-form<?php echo $is_gallery ? ' voting-gallery' : ''; ?>">
 							<?php wp_nonce_field( 'photo_competition_vote', 'photo_competition_vote_nonce' ); ?>
 							<input type="hidden" name="category" value="<?php echo esc_attr( $category_slug ); ?>" />
 
@@ -1017,7 +1038,7 @@ class Voting_Shortcode {
 												// translators: %d: image random number.
 												$alt = sprintf( __( 'Image %d', 'photo-competition-manager' ), $image->random_number );
 												?>
-												<?php if ( $click_image_to_zoom ) : ?>
+												<?php if ( $link_to_full_image ) : ?>
 													<a href="<?php echo esc_url( $image_url ); ?>" target="_blank" rel="noopener noreferrer" class="image-link">
 														<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" />
 													</a>
