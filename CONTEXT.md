@@ -97,6 +97,10 @@ A competition setting, off by default and copied from its type, that lets more t
 One voter's scores for every entry in one category of a competition, their own entries included. A voter casts at most one ballot per category, and it is kept whole or not at all. A judge's ballot scores every entry in the open category, from the competition's score list.
 _Avoid_: Votes (for the set), submission
 
+**Voting gallery**:
+The voting page for voters who go through a category's images at their own pace: judges always, and members when the competition takes several categories at once. They score from the thumbnails or open an image full screen and move to the previous or next one in the same category; both fill in the one ballot. Members voting one category at a time, with the slideshow, get the thumbnails alone, and "Click image to zoom" decides whether those open the full image in a new tab.
+_Avoid_: Gallery (alone), slideshow, lightbox
+
 **Vote**:
 The score one entry got on one ballot.
 

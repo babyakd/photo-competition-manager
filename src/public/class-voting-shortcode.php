@@ -279,21 +279,23 @@ class Voting_Shortcode {
 			);
 		}
 
-		// Enqueue voting validation script.
-		$script_asset = PHOTO_COMPETITION_MANAGER_DIR . '/assets/build/voting-validation.asset.php';
-		if ( file_exists( $script_asset ) ) {
-			$asset_data = require $script_asset;
-			wp_enqueue_script(
-				'photo-competition-manager-voting-validation',
-				PHOTO_COMPETITION_MANAGER_URL . 'assets/build/voting-validation.js',
-				$asset_data['dependencies'] ?? array(),
-				$asset_data['version'] ?? PHOTO_COMPETITION_MANAGER_VERSION,
-				true
-			);
-		}
+		foreach ( array( 'voting-validation', 'voting-gallery' ) as $script ) {
+			$handle       = 'photo-competition-manager-' . $script;
+			$script_asset = PHOTO_COMPETITION_MANAGER_DIR . '/assets/build/' . $script . '.asset.php';
+			if ( file_exists( $script_asset ) ) {
+				$asset_data = require $script_asset;
+				wp_enqueue_script(
+					$handle,
+					PHOTO_COMPETITION_MANAGER_URL . 'assets/build/' . $script . '.js',
+					$asset_data['dependencies'] ?? array(),
+					$asset_data['version'] ?? PHOTO_COMPETITION_MANAGER_VERSION,
+					true
+				);
+			}
 
-		// The script's messages come from the plugin's language pack, like the rest of the page.
-		wp_set_script_translations( 'photo-competition-manager-voting-validation', 'photo-competition-manager' );
+			// The script's messages come from the plugin's language pack, like the rest of the page.
+			wp_set_script_translations( $handle, 'photo-competition-manager' );
+		}
 
 		// Enqueue redirect button handler.
 		wp_register_script( 'photo-comp-voting-redirect', '', array(), PHOTO_COMPETITION_MANAGER_VERSION, true );
