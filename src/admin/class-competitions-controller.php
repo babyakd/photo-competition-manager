@@ -642,6 +642,19 @@ class Competitions_Controller {
 				$this->redirect_with_settings_errors( $this->settings_tab_url( $competition_id ) );
 			}
 
+			// Awards given are kept by award, so the list can't gain or lose any under them.
+			$old_awards = Competition_Settings::awards( $existing_settings );
+			$new_awards = Competition_Settings::awards( $settings );
+			if ( $existing_competition && ( array_diff_key( $old_awards, $new_awards ) || array_diff_key( $new_awards, $old_awards ) ) ) {
+				$allowed = $this->workflow->can_add_or_remove_awards( $existing_competition );
+
+				if ( is_wp_error( $allowed ) ) {
+					add_settings_error( 'photo_competition_manager', $allowed->get_error_code(), $allowed->get_error_message(), 'error' );
+
+					$this->redirect_with_settings_errors( $this->settings_tab_url( $competition_id ) );
+				}
+			}
+
 			$voting_password       = $settings['voting']['password'];
 			$voting_password_clear = '1' === $this->get_post_string( 'voting_password_clear' );
 			$voting_ui_type        = sanitize_text_field( $this->get_post_string( 'voting_ui_type', 'buttons' ) );

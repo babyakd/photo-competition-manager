@@ -845,6 +845,31 @@ class Competition_Workflow {
 	}
 
 	/**
+	 * Whether awards may be added to the competition's list or removed from
+	 * it: none has been given, even if Give awards is off now, and publishing
+	 * hasn't locked them. They can be renamed and reordered at any time.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @return true|WP_Error 'awards_locked' or 'awards_given'.
+	 */
+	public function can_add_or_remove_awards( object $competition ) {
+		$state = $this->state( $competition );
+
+		if ( $state['awards_locked'] ) {
+			return new WP_Error( 'awards_locked', __( 'Results have been published, so awards can be renamed or reordered, but not added or removed.', 'photo-competition-manager' ) );
+		}
+
+		// An award whose image is gone or disqualified can't be taken away on the Awards page, so it doesn't count.
+		if ( $state['awards'] && array_intersect_key( $state['awards'], ( new Awards( $this->ranking(), $this ) )->grades( $competition ) ) ) {
+			return new WP_Error( 'awards_given', __( 'Awards have been given, so they can be renamed or reordered, but not added or removed. To change how many there are, take away the ones given on the Awards page first.', 'photo-competition-manager' ) );
+		}
+
+		return true;
+	}
+
+	/**
 	 * The grade each image was judged in when the awards were locked.
 	 *
 	 * @since 0.7.0
