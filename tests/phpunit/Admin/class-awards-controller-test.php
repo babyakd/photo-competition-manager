@@ -39,6 +39,13 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 	 */
 	private $entries;
 
+	/**
+	 * The only advanced entry.
+	 *
+	 * @var int
+	 */
+	private $advanced_entry;
+
 	public function set_up(): void {
 		parent::set_up();
 
@@ -47,7 +54,7 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 			Entry_Fixtures::insert_scored_entry( $this->competition_id, 'colour', 'Ann Winner', 'beginner', array( 9 ) ),
 			Entry_Fixtures::insert_scored_entry( $this->competition_id, 'colour', 'Bob Second', 'beginner', array( 6 ) ),
 		);
-		Entry_Fixtures::insert_scored_entry( $this->competition_id, 'colour', 'Cat Advanced', 'advanced', array( 7 ) );
+		$this->advanced_entry = Entry_Fixtures::insert_scored_entry( $this->competition_id, 'colour', 'Cat Advanced', 'advanced', array( 7 ) );
 	}
 
 	public function test_the_page_shows_a_grades_shortlist_best_first_without_names(): void {
@@ -105,8 +112,7 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 	public function test_once_results_are_published_the_page_is_read_only(): void {
 		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'gold', $this->entries[0] );
 		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'silver', $this->entries[1] );
-		$advanced = ( new Awards() )->groups( ( new Competitions_Repository() )->find( $this->competition_id ) )[1]['shortlist'][0]['image'];
-		( new Awards() )->give( $this->competition_id, 'colour', 'advanced', 'gold', (int) $advanced->id );
+		( new Awards() )->give( $this->competition_id, 'colour', 'advanced', 'gold', $this->advanced_entry );
 		Workflow_Fixtures::publish_results( $this->competition_id );
 
 		$html = $this->render_page();

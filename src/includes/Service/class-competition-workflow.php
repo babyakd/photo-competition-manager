@@ -673,12 +673,10 @@ class Competition_Workflow {
 	 * @return true|WP_Error 'uploads_open', 'voting_open' or 'awards_missing'.
 	 */
 	public function can_publish_results( object $competition ) {
-		if ( ! $this->uploads_closed( $competition ) ) {
-			return new WP_Error( 'uploads_open', __( 'Close uploads before publishing results.', 'photo-competition-manager' ) );
-		}
+		$finished = $this->check_uploads_and_voting_closed( $competition );
 
-		if ( ! empty( $this->categories_accepting_votes( $competition ) ) ) {
-			return new WP_Error( 'voting_open', __( 'Close voting before publishing results.', 'photo-competition-manager' ) );
+		if ( true !== $finished ) {
+			return $finished;
 		}
 
 		if ( true === $this->can_change_awards( $competition ) ) {
@@ -693,6 +691,24 @@ class Competition_Workflow {
 					)
 				);
 			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * The part of can_publish_results() that needs no ranking.
+	 *
+	 * @param object $competition Competition row.
+	 * @return true|WP_Error 'uploads_open' or 'voting_open'.
+	 */
+	private function check_uploads_and_voting_closed( object $competition ) {
+		if ( ! $this->uploads_closed( $competition ) ) {
+			return new WP_Error( 'uploads_open', __( 'Close uploads before publishing results.', 'photo-competition-manager' ) );
+		}
+
+		if ( ! empty( $this->categories_accepting_votes( $competition ) ) ) {
+			return new WP_Error( 'voting_open', __( 'Close voting before publishing results.', 'photo-competition-manager' ) );
 		}
 
 		return true;
@@ -727,7 +743,8 @@ class Competition_Workflow {
 			return $recorded;
 		}
 
-		return $this->set_flag( $competition_id, 'results_published', true, array( $this, 'can_publish_results' ) );
+		// The awards were checked above, and checking them ranks every category, so that isn't repeated here.
+		return $this->set_flag( $competition_id, 'results_published', true, fn( $competition ) => $this->check_uploads_and_voting_closed( $competition ) );
 	}
 
 	/**
@@ -758,8 +775,9 @@ class Competition_Workflow {
 	}
 
 	/**
-	 * The judges' awards, whether or not each entry is still judged. Awards
-	 * groups them by category and grade.
+	 * The judges' awards, whether or not each entry is still judged, or none
+	 * while the competition doesn't give awards. Awards groups them by
+	 * category and grade.
 	 *
 	 * @since 0.7.0
 	 *
@@ -767,7 +785,7 @@ class Competition_Workflow {
 	 * @return array<int, string> Entry ID => one of Awards::AWARDS.
 	 */
 	public function awards( object $competition ): array {
-		return $this->state( $competition )['awards'];
+		return Awards::enabled( $competition ) ? $this->state( $competition )['awards'] : array();
 	}
 
 	/**
@@ -1273,10 +1291,7 @@ class Competition_Workflow {
 			fn( $competition ) => $this->check_category( $competition, $category_slug ),
 			function ( array $state ) use ( $competition_id, $category_slug, $clear_votes ) {
 				unset( $state['stages'][ $category_slug ], $state['links_sent'][ $category_slug ] );
-				if ( $clear_votes && $state['awards'] && ! $state['awards_locked'] ) {
-					$state['awards'] = array_diff_key( $state['awards'], array_column( $this->images->find_uploads( $competition_id, $category_slug ), 'id', 'id' ) );
-				}
-				return $state;
+				return $clear_votes ? $this->without_awards( $state, array_column( $this->images->find_uploads( $competition_id, $category_slug ), 'id' ) ) : $state;
 			}
 		);
 
@@ -1306,10 +1321,7 @@ class Competition_Workflow {
 			function ( array $state ) use ( $clear_votes ) {
 				$state['stages']     = array();
 				$state['links_sent'] = array();
-				if ( $clear_votes && ! $state['awards_locked'] ) {
-					$state['awards'] = array();
-				}
-				return $state;
+				return $clear_votes ? $this->without_awards( $state ) : $state;
 			}
 		);
 
@@ -1533,6 +1545,21 @@ class Competition_Workflow {
 				return $state;
 			}
 		);
+	}
+
+	/**
+	 * Take away the awards picked from votes being cleared, unless they're locked.
+	 *
+	 * @param array<string, mixed> $state     Workflow state.
+	 * @param int[]|null           $entry_ids Entries whose votes are cleared, or null for every entry.
+	 * @return array<string, mixed>
+	 */
+	private function without_awards( array $state, ?array $entry_ids = null ): array {
+		if ( ! $state['awards_locked'] ) {
+			$state['awards'] = null === $entry_ids ? array() : array_diff_key( $state['awards'], array_flip( $entry_ids ) );
+		}
+
+		return $state;
 	}
 
 	/**

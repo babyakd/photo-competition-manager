@@ -157,7 +157,7 @@ class Admin_Screen {
 			$deps->results_ranking,
 			$deps->email_job_manager
 		);
-		$this->awards_controller           = new Awards_Controller( $deps->competitions );
+		$this->awards_controller           = new Awards_Controller( $deps->competitions, $deps->results_ranking );
 		$this->setup_wizard_controller     = new Setup_Wizard_Controller();
 		$this->email_templates_controller  = new Email_Templates_Controller();
 		$this->logs_controller             = new Logs_Controller( $deps->logs, $deps->competitions );

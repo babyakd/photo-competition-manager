@@ -804,24 +804,7 @@
 
 .results-table .photo-comp-award {
 	display: inline-block;
-	padding: 2px 8px;
-	border-radius: 999px;
-	background: #a8d5ba;
-	color: #1d2327;
 	font-size: 0.75em;
-	font-weight: 700;
-}
-
-.results-table .photo-comp-award-gold {
-	background: #f5c542;
-}
-
-.results-table .photo-comp-award-silver {
-	background: #c9ced6;
-}
-
-.results-table .photo-comp-award-bronze {
-	background: #d99a5b;
 }
 
 /* Top 3 Podium */

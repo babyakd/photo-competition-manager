@@ -224,6 +224,46 @@ trait Form_Rendering {
 	}
 
 	/**
+	 * Competition selector, with the script that goes to the one chosen.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param array<int, object>    $competitions Competitions to choose from.
+	 * @param int                   $selected     ID of the one shown, or 0 for none.
+	 * @param callable(int): string $url          Given a competition's ID, its address on the screen.
+	 * @return string Rendered HTML.
+	 */
+	private function render_competition_selector( array $competitions, int $selected, callable $url ): string {
+		// A script handle with no file, to attach the inline script to.
+		wp_register_script( 'photo-comp-competition-select', '', array(), PHOTO_COMPETITION_MANAGER_VERSION, true );
+		wp_enqueue_script( 'photo-comp-competition-select' );
+		wp_add_inline_script(
+			'photo-comp-competition-select',
+			"
+		document.addEventListener('DOMContentLoaded', function() {
+			document.getElementById('competition-select').addEventListener('change', function() {
+				if (this.value) {
+					window.location.href = this.value;
+				}
+			});
+		});
+		"
+		);
+
+		$labels  = new \PhotoCompetitionManager\Service\Competition_Labels();
+		$options = array();
+		foreach ( $competitions as $competition ) {
+			$options[] = array(
+				'url'      => $url( (int) $competition->id ),
+				'selected' => $selected === (int) $competition->id,
+				'title'    => $labels->title_for_everyone( $competition ),
+			);
+		}
+
+		return $this->render_template( 'admin/shared/competition-selector.php', array( 'options' => $options ) );
+	}
+
+	/**
 	 * Members page URL.
 	 *
 	 * @param bool $with_settings_updated Whether to add the settings-updated parameter to the URL.

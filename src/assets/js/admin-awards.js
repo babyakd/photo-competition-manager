@@ -9,15 +9,6 @@
  */
 
 document.addEventListener( 'DOMContentLoaded', function () {
-	var competition = document.getElementById( 'photo-comp-awards-competition' );
-	if ( competition ) {
-		competition.addEventListener( 'change', function () {
-			if ( competition.value ) {
-				window.location.href = competition.value;
-			}
-		} );
-	}
-
 	var form = document.querySelector( '.photo-comp-awards form' );
 	if ( ! form ) {
 		return;

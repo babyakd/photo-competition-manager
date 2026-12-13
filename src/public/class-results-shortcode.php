@@ -182,8 +182,12 @@ class Results_Shortcode {
 		$name_header   = $interclub ? __( 'Photographer — Club', 'photo-competition-manager' ) : __( 'Member', 'photo-competition-manager' );
 		$club_rankings = $interclub && ! $hide_names ? $this->ranking->rank_clubs( (int) $competition->id, $rankings ) : array();
 		$labels        = new Competition_Labels();
-		$awards        = Awards::enabled( $competition ) ? $this->workflow->awards( $competition ) : array();
+		$awards        = $this->workflow->awards( $competition );
 		$award_labels  = Awards::labels();
+
+		if ( $awards ) {
+			wp_enqueue_style( 'photo-competition-manager-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/css/awards.css', array(), PHOTO_COMPETITION_MANAGER_VERSION );
+		}
 
 		?>
 		<div class="photo-comp-results">
@@ -304,7 +308,9 @@ class Results_Shortcode {
 														<?php if ( ! $hide_names ) : ?>
 															<td class="member-name" data-label="<?php echo esc_attr( $name_header ); ?>"><?php echo esc_html( $labels->entry_by( $competition, $image, $member ) ); ?></td>
 														<?php endif; ?>
-														<td class="score" data-label="<?php esc_attr_e( 'Score', 'photo-competition-manager' ); ?>"><?php echo esc_html( number_format( $total_score, 0 ) ) . ( '' === $award ? '' : ' <span class="photo-comp-award photo-comp-award-' . esc_attr( $award ) . '">' . esc_html( $award_labels[ $award ] ) . '</span>' ); ?></td>
+														<td class="score" data-label="<?php esc_attr_e( 'Score', 'photo-competition-manager' ); ?>"><?php echo esc_html( number_format( $total_score, 0 ) ); ?><?php if ( '' !== $award ) : ?>
+															<span class="photo-comp-award photo-comp-award-<?php echo esc_attr( $award ); ?>"><?php echo esc_html( $award_labels[ $award ] ); ?></span>
+														<?php endif; ?></td>
 													</tr>
 												<?php endforeach; ?>
 											</tbody>

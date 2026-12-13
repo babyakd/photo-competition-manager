@@ -31,11 +31,6 @@ class Awards {
 	const AWARDS = array( 'gold', 'silver', 'bronze', 'honourable_1', 'honourable_2' );
 
 	/**
-	 * How many images the shortlist goes down the scores for.
-	 */
-	private const SHORTLIST = 5;
-
-	/**
 	 * Results ranking.
 	 *
 	 * @var Results_Ranking
@@ -99,16 +94,22 @@ class Awards {
 	 *
 	 * @since 0.7.0
 	 *
-	 * @param object $competition Competition row.
+	 * @param object $competition   Competition row.
+	 * @param string $only_category Slug of the only category wanted, or '' for them all.
 	 * @return array<int, array{category: string, grade: string, label: string, shortlist: array<int, array<string, mixed>>, awards: array<string, array<string, mixed>|null>, given: int, needed: int}>
-	 *         The shortlist, and each award's holder or null, are entries as Results_Ranking::rank_category() gives them.
+	 *         The shortlist, and each award's holder or null, are entries as Results_Ranking::rank_category() gives them,
+	 *         each with the `award` it holds, or ''.
 	 *         It's complete once `given` reaches `needed`: every award, or one per image when it has fewer.
 	 */
-	public function groups( object $competition ): array {
+	public function groups( object $competition, string $only_category = '' ): array {
 		$groups = array();
 		$given  = $this->workflow->awards( $competition );
 
 		foreach ( Competition_Settings::get_categories( Competition_Settings::parse( $competition->settings ) ) as $category ) {
+			if ( '' !== $only_category && $only_category !== (string) $category['slug'] ) {
+				continue;
+			}
+
 			foreach ( $this->ranking->rank_category( (int) $competition->id, (string) $category['slug'] ) as $grade ) {
 				$entries = array_values( array_filter( $grade['entries'], static fn( array $entry ): bool => null !== $entry['image'] ) );
 
@@ -117,10 +118,11 @@ class Awards {
 				}
 
 				$awards = array_fill_keys( self::AWARDS, null );
-				foreach ( $entries as $entry ) {
-					$award = $given[ (int) $entry['image']->id ] ?? '';
-					if ( '' !== $award ) {
-						$awards[ $award ] = $entry;
+				foreach ( $entries as $index => $entry ) {
+					$entry['award']    = $given[ (int) $entry['image']->id ] ?? '';
+					$entries[ $index ] = $entry;
+					if ( '' !== $entry['award'] ) {
+						$awards[ $entry['award'] ] = $entry;
 					}
 				}
 
@@ -138,6 +140,26 @@ class Awards {
 		}
 
 		return $groups;
+	}
+
+	/**
+	 * The group of one category and grade.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param array<int, array<string, mixed>> $groups   What groups() returned.
+	 * @param string                           $category Category slug.
+	 * @param string                           $grade    Grade slug.
+	 * @return array<string, mixed>|null
+	 */
+	public static function find_group( array $groups, string $category, string $grade ): ?array {
+		foreach ( $groups as $group ) {
+			if ( $category === $group['category'] && $grade === $group['grade'] ) {
+				return $group;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -193,8 +215,7 @@ class Awards {
 			return new WP_Error( 'competition_not_found', __( 'Competition not found.', 'photo-competition-manager' ) );
 		}
 
-		$matching = array_filter( $this->groups( $competition ), static fn( array $group ): bool => $category === $group['category'] && $grade === $group['grade'] );
-		$group    = reset( $matching );
+		$group = self::find_group( $this->groups( $competition, $category ), $category, $grade );
 		if ( ! $group || ! in_array( $award, self::AWARDS, true ) ) {
 			return new WP_Error( 'unknown_award', __( 'There\'s no such award to give. Reload the Awards page.', 'photo-competition-manager' ) );
 		}
@@ -217,13 +238,13 @@ class Awards {
 
 	/**
 	 * The images the judges pick from: every image at each score, highest
-	 * first, until there are at least five. Ties are never split.
+	 * first, until there's at least one for each award. Ties are never split.
 	 *
 	 * @param array<int, array{total_score: int}> $entries Entries, highest score first.
 	 * @return array<int, array{total_score: int}>
 	 */
 	private static function shortlist( array $entries ): array {
-		$last = $entries[ self::SHORTLIST - 1 ] ?? end( $entries );
+		$last = $entries[ count( self::AWARDS ) - 1 ] ?? end( $entries );
 
 		return array_values( array_filter( $entries, static fn( array $entry ): bool => $entry['total_score'] >= $last['total_score'] ) );
 	}

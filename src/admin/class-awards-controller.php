@@ -12,9 +12,9 @@ defined( 'ABSPATH' ) || exit; // Exit if accessed directly.
 use PhotoCompetitionManager\Admin\Traits\Form_Rendering;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Service\Awards;
-use PhotoCompetitionManager\Service\Competition_Labels;
 use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Service\Entries;
+use PhotoCompetitionManager\Service\Results_Ranking;
 
 /**
  * The Awards page, where the organiser enters the awards the judges decide
@@ -41,6 +41,13 @@ class Awards_Controller {
 	private $competitions;
 
 	/**
+	 * Competition workflow.
+	 *
+	 * @var Competition_Workflow
+	 */
+	private $workflow;
+
+	/**
 	 * Awards.
 	 *
 	 * @var Awards
@@ -48,13 +55,23 @@ class Awards_Controller {
 	private $awards;
 
 	/**
+	 * What competitions() found: the menu asks on every admin page, then the
+	 * page itself does.
+	 *
+	 * @var array<int, object>|null
+	 */
+	private $giving_awards;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Competitions_Repository $competitions Competitions repository.
+	 * @param Results_Ranking|null    $ranking      Results ranking service.
 	 */
-	public function __construct( Competitions_Repository $competitions ) {
+	public function __construct( Competitions_Repository $competitions, ?Results_Ranking $ranking = null ) {
 		$this->competitions = $competitions;
-		$this->awards       = new Awards();
+		$this->workflow     = new Competition_Workflow( $competitions, null, null, null, $ranking );
+		$this->awards       = new Awards( $ranking, $this->workflow );
 	}
 
 	/**
@@ -73,7 +90,9 @@ class Awards_Controller {
 	 * @return array<int, object>
 	 */
 	public function competitions(): array {
-		return array_values( array_filter( $this->competitions->all( 100 ), array( Awards::class, 'enabled' ) ) );
+		$this->giving_awards ??= array_values( array_filter( $this->competitions->all( 100 ), array( Awards::class, 'enabled' ) ) );
+
+		return $this->giving_awards;
 	}
 
 	/**
@@ -114,7 +133,8 @@ class Awards_Controller {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'photo-competition-manager' ) );
 		}
 
-		wp_enqueue_style( 'photo-competition-manager-admin-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/css/admin-awards.css', array(), PHOTO_COMPETITION_MANAGER_VERSION );
+		wp_enqueue_style( 'photo-competition-manager-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/css/awards.css', array(), PHOTO_COMPETITION_MANAGER_VERSION );
+		wp_enqueue_style( 'photo-competition-manager-admin-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/css/admin-awards.css', array( 'photo-competition-manager-awards' ), PHOTO_COMPETITION_MANAGER_VERSION );
 		wp_enqueue_script( 'photo-competition-manager-admin-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/js/admin-awards.js', array(), PHOTO_COMPETITION_MANAGER_VERSION, true );
 
 		settings_errors( self::GROUP );
@@ -130,30 +150,14 @@ class Awards_Controller {
 		}
 
 		$competition = $competitions[ $competition_id ] ?? null;
+		$data        = array( 'competition_id' => 0 );
+		if ( $competition ) {
+			$data = $this->screen_data( $competition );
+		}
+		$data['selector_html'] = $competitions ? $this->render_competition_selector( $competitions, $data['competition_id'], array( $this, 'group_url' ) ) : '';
 
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted pre-escaped partial HTML.
-		echo $this->render_template( 'admin/awards/awards-screen.php', array( 'options' => $this->options( $competitions, $competition_id ) ) + ( $competition ? $this->screen_data( $competition ) : array( 'competition_id' => 0 ) ) );
-	}
-
-	/**
-	 * The competition selector's options.
-	 *
-	 * @param array<int, object> $competitions Competitions that give awards.
-	 * @param int                $selected     ID of the one shown.
-	 * @return array<int, array{url: string, selected: bool, title: string}>
-	 */
-	private function options( array $competitions, int $selected ): array {
-		$labels  = new Competition_Labels();
-		$options = array();
-		foreach ( $competitions as $competition ) {
-			$options[] = array(
-				'url'      => $this->group_url( (int) $competition->id ),
-				'selected' => $selected === (int) $competition->id,
-				'title'    => $labels->title_for_everyone( $competition ),
-			);
-		}
-
-		return $options;
+		echo $this->render_template( 'admin/awards/awards-screen.php', $data );
 	}
 
 	/**
@@ -170,12 +174,7 @@ class Awards_Controller {
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$groups   = $this->awards->groups( $competition );
-		$selected = $groups[0] ?? null;
-		foreach ( $groups as $group ) {
-			if ( $category === $group['category'] && $grade === $group['grade'] ) {
-				$selected = $group;
-			}
-		}
+		$selected = Awards::find_group( $groups, $category, $grade ) ?? $groups[0] ?? null;
 
 		$tabs = array();
 		foreach ( $groups as $group ) {
@@ -186,23 +185,22 @@ class Awards_Controller {
 			);
 		}
 
-		$can_change = ( new Competition_Workflow( $this->competitions ) )->can_change_awards( $competition );
+		$can_change = $this->workflow->can_change_awards( $competition );
 		$labels     = Awards::labels();
-		$awards     = array();
-		$held       = array();
-		foreach ( $selected['awards'] ?? array() as $award => $entry ) {
-			$awards[ $award ] = array(
-				'label' => $labels[ $award ],
-				'image' => $entry ? $this->image( $competition, $entry ) : null,
-			);
-			if ( $entry ) {
-				$held[ (int) $entry['image']->id ] = $labels[ $award ];
-			}
-		}
+		$entries    = new Entries( $this->competitions, null, null, null, $this->workflow );
 
 		$shortlist = array();
 		foreach ( $selected['shortlist'] ?? array() as $entry ) {
-			$shortlist[] = $this->image( $competition, $entry ) + array( 'award' => $held[ (int) $entry['image']->id ] ?? '' );
+			$shortlist[ (int) $entry['image']->id ] = $this->image( $entries, $competition, $entry ) + array( 'award' => $labels[ $entry['award'] ] ?? '' );
+		}
+
+		// An awarded image can have dropped off the shortlist since.
+		$awards = array();
+		foreach ( $selected['awards'] ?? array() as $award => $entry ) {
+			$awards[ $award ] = array(
+				'label' => $labels[ $award ],
+				'image' => $entry ? $shortlist[ (int) $entry['image']->id ] ?? $this->image( $entries, $competition, $entry ) : null,
+			);
 		}
 
 		return array(
@@ -221,12 +219,13 @@ class Awards_Controller {
 	 * An entry's image as the judges may see it: entry files are named after
 	 * the member, so it goes through the name-free permalink.
 	 *
+	 * @param Entries              $entries     Entries module.
 	 * @param object               $competition Competition row.
 	 * @param array<string, mixed> $entry       Ranked entry.
 	 * @return array{id: int, number: int, score: int, thumb: string}
 	 */
-	private function image( object $competition, array $entry ): array {
-		$urls = ( new Entries() )->public_urls( $competition, $entry['image'] );
+	private function image( Entries $entries, object $competition, array $entry ): array {
+		$urls = $entries->public_urls( $competition, $entry['image'] );
 
 		return array(
 			'id'     => (int) $entry['image']->id,

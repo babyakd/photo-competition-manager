@@ -3,9 +3,10 @@
  * The Awards page, where the organiser enters the awards the judges decide
  * on. The judges see it, so it shows no authors' names.
  *
- * Reads $data['options']: the competitions that give awards (url, selected,
- * title), and $data['competition_id'] (int): the one shown, or 0 when the
- * one asked for gives none; the keys below are set only when it's shown.
+ * Reads $data['selector_html']: the rendered selector of the competitions that
+ * give awards, or '' when none does, and $data['competition_id'] (int): the
+ * one shown, or 0 when the one asked for gives none; the keys below are set
+ * only when it's shown.
  * $data['tabs']: its categories and grades with images (url, label with how
  * many awards are given, active). $data['category'] and $data['grade']: the
  * selected one's slugs. $data['locked'] (string): why the awards can't
@@ -42,17 +43,7 @@ $picture = static function ( array $image ): void {
 echo '<div class="wrap photo-comp-awards">';
 echo '<h1>' . esc_html__( 'Awards', 'photo-competition-manager' ) . '</h1>';
 
-if ( $data['options'] ) {
-	echo '<p><label for="photo-comp-awards-competition"><strong>' . esc_html__( 'Competition:', 'photo-competition-manager' ) . '</strong></label> ';
-	echo '<select id="photo-comp-awards-competition">';
-	if ( ! $data['competition_id'] ) {
-		echo '<option value="" selected>' . esc_html__( 'Choose a competition', 'photo-competition-manager' ) . '</option>';
-	}
-	foreach ( $data['options'] as $option ) {
-		echo '<option value="' . esc_url( $option['url'] ) . '"' . selected( $option['selected'], true, false ) . '>' . esc_html( $option['title'] ) . '</option>';
-	}
-	echo '</select></p>';
-}
+echo $data['selector_html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Trusted pre-escaped partial HTML.
 
 if ( ! $data['competition_id'] ) {
 	echo '<p>' . esc_html__( 'That competition doesn\'t give awards. Turn on Give awards in its settings to use this page.', 'photo-competition-manager' ) . '</p></div>';
