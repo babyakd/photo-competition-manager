@@ -33,9 +33,24 @@ function renderPage() {
 		posts.push( [ submitter.value, image ? image.value : null ] );
 	} );
 
+	const imageInput = ( value ) => document.querySelector( `input[value="${ value }"]` );
+
 	return {
 		award: ( value ) => document.querySelector( `button[value="${ value }"]` ).click(),
-		image: ( value ) => document.querySelector( `input[value="${ value }"]` ).click(),
+		image: ( value ) => imageInput( value ).click(),
+		// What browsers do for a key on an image: arrows move the pick, with a click; Enter clicks the first submit button.
+		arrowTo: ( from, to ) => {
+			const key = { key: 'ArrowRight', bubbles: true, cancelable: true };
+			if ( imageInput( from ).dispatchEvent( new KeyboardEvent( 'keydown', key ) ) ) {
+				imageInput( to ).click();
+			}
+			imageInput( to ).dispatchEvent( new KeyboardEvent( 'keyup', key ) );
+		},
+		enterOn: ( value ) => {
+			if ( imageInput( value ).dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Enter', bubbles: true, cancelable: true } ) ) ) {
+				form.querySelector( 'button' ).click();
+			}
+		},
 		posts,
 	};
 }
@@ -74,5 +89,23 @@ describe( 'giving awards', () => {
 		page.award( 'silver' );
 		page.image( 11 );
 		expect( page.posts ).toHaveLength( 1 );
+	} );
+
+	it( "doesn't change Gold when Enter is pressed on an image", () => {
+		const page = renderPage();
+		page.enterOn( 11 );
+		page.image( 11 );
+		page.enterOn( 11 );
+		expect( page.posts ).toEqual( [] );
+	} );
+
+	it( 'gives an award picked first only to the image chosen, not those the arrow keys pass', () => {
+		const page = renderPage();
+		page.award( 'silver' );
+		page.arrowTo( 11, 22 );
+		expect( page.posts ).toEqual( [] );
+
+		page.enterOn( 22 );
+		expect( page.posts ).toEqual( [ [ 'silver', '22' ] ] );
 	} );
 } );

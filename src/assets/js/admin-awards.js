@@ -5,6 +5,9 @@
  * first is the form's own behaviour. This adds picking the award first, and
  * dropping a pick by clicking it again.
  *
+ * On a keyboard, arrows move between images and Enter chooses one for the
+ * award picked first.
+ *
  * @package PhotoCompetitionManager
  */
 
@@ -16,6 +19,7 @@ document.addEventListener( 'DOMContentLoaded', function () {
 
 	var pickedImage = null;
 	var pickedAward = null;
+	var arrowKeyDown = false;
 
 	function pickAward( award ) {
 		if ( pickedAward ) {
@@ -26,6 +30,22 @@ document.addEventListener( 'DOMContentLoaded', function () {
 			award.setAttribute( 'aria-pressed', 'true' );
 		}
 	}
+
+	form.addEventListener( 'keydown', function ( e ) {
+		arrowKeyDown = 0 === e.key.indexOf( 'Arrow' );
+
+		// Enter in a form clicks its first submit button, which is Gold.
+		if ( 'Enter' === e.key && 'entry_id' === e.target.name ) {
+			e.preventDefault();
+			if ( pickedAward && e.target.checked ) {
+				pickedAward.click();
+			}
+		}
+	} );
+
+	form.addEventListener( 'keyup', function () {
+		arrowKeyDown = false;
+	} );
 
 	form.addEventListener( 'click', function ( e ) {
 		var award = e.target.closest( '.photo-comp-awards-slot' );
@@ -41,7 +61,8 @@ document.addEventListener( 'DOMContentLoaded', function () {
 			return;
 		}
 
-		if ( pickedAward ) {
+		// Arrow keys click every image they pass, so those only pick it: Enter gives it the award.
+		if ( pickedAward && ! arrowKeyDown ) {
 			pickedAward.click();
 			return;
 		}
