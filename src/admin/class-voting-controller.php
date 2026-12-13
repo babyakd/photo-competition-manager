@@ -42,7 +42,8 @@ class Voting_Controller {
 	use Form_Rendering;
 
 	/**
-	 * The step number the page shows for each voting stage.
+	 * The number the workflow steps know each voting stage by. The page counts
+	 * only the steps it lists, so it can show a lower one.
 	 */
 	const STEP_STAGES = array(
 		1 => Competition_Workflow::STAGE_NOT_STARTED,
@@ -1075,9 +1076,9 @@ class Voting_Controller {
 	}
 
 	/**
-	 * Render the 5-step workflow for a category inside a postbox.
+	 * Render the workflow steps for a category inside a postbox.
 	 *
-	 * Replaces the old render_category_control_panel() method.
+	 * @since 0.7.0 A competition that skips the preview starts at Open Voting.
 	 *
 	 * @param array $category_data    Category data array with competition, settings, etc.
 	 * @param array $settings         The competition's settings.
@@ -1093,13 +1094,19 @@ class Voting_Controller {
 		$current_step   = $category_data['current_step'] ?? 1;
 		$comp_id        = (int) $competition->id;
 
+		// Without a preview step, a category starts at Open Voting.
+		$skips_preview = $this->workflow->skips_stage( $competition, Competition_Workflow::STAGE_PREVIEWED );
+		if ( $skips_preview ) {
+			$current_step = max( 2, $current_step );
+		}
+
 		// Duration defaults from the competition's settings.
 		$preview_duration  = $settings['slideshow']['preview_duration'] ?? 10;
 		$voting_duration   = $settings['slideshow']['voting_duration'] ?? 15;
 		$critique_duration = $settings['slideshow']['critique_duration'] ?? 0;
 
 		// Why the workflow can't start, and why Open Voting is disabled.
-		// Only the previewed step shows the Open Voting button.
+		// Only the Open Voting step shows the button.
 		$ready_check      = $this->workflow->can_start_voting( $competition );
 		$prereq_refusal   = is_wp_error( $ready_check ) ? $ready_check->get_error_message() : '';
 		$open_check       = '' === $prereq_refusal && Competition_Workflow::STAGE_PREVIEWED === self::STEP_STAGES[ $current_step ]
@@ -1169,6 +1176,7 @@ class Voting_Controller {
 				'description' => __( 'Show images to the room before opening voting', 'photo-competition-manager' ),
 				'type'        => 'slideshow',
 				'duration'    => $preview_duration,
+				'start_label' => __( 'Start Preview', 'photo-competition-manager' ),
 				'optional'    => true,
 			),
 			2 => array(
@@ -1186,6 +1194,7 @@ class Voting_Controller {
 					: __( 'Display images on projector while members vote on their phones', 'photo-competition-manager' ),
 				'type'        => 'slideshow',
 				'duration'    => $voting_duration,
+				'start_label' => __( 'Start Slideshow', 'photo-competition-manager' ),
 				'optional'    => true,
 			),
 			4 => array(
@@ -1199,9 +1208,17 @@ class Voting_Controller {
 				'description' => __( 'Manual slideshow for discussion', 'photo-competition-manager' ),
 				'type'        => 'slideshow',
 				'duration'    => $critique_duration,
+				'start_label' => __( 'Start Critique', 'photo-competition-manager' ),
 				'optional'    => true,
 			),
 		);
+
+		// The preview moves beside Open Voting.
+		if ( $skips_preview ) {
+			unset( $steps[1] );
+			$steps[2]['duration']    = $preview_duration;
+			$steps[2]['start_label'] = __( 'Play Preview (optional)', 'photo-competition-manager' );
+		}
 
 		return $this->render_template(
 			'admin/voting/workflow-steps.php',

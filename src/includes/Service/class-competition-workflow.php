@@ -916,7 +916,7 @@ class Competition_Workflow {
 	 * @return true|WP_Error 'unknown_category' or 'wrong_stage'.
 	 */
 	public function can_advance( object $competition, string $category_slug, string $to ) {
-		$from = in_array( $to, $this->skipped_stages( $competition ), true ) ? array() : array_keys( self::ADVANCES, $to, true );
+		$from = $this->skips_stage( $competition, $to ) ? array() : array_keys( self::ADVANCES, $to, true );
 
 		return $this->require_stage( $competition, $category_slug, $from );
 	}
@@ -968,7 +968,7 @@ class Competition_Workflow {
 	/**
 	 * Whether voting may open on a category.
 	 *
-	 * @since 0.7.0 A competition taking several categories at once can open one while another takes votes, and without a preview.
+	 * @since 0.7.0 A competition taking several categories at once can open one while another takes votes. It and a judged competition open without a preview.
 	 *
 	 * @param object $competition   Competition row.
 	 * @param string $category_slug Category slug.
@@ -995,20 +995,37 @@ class Competition_Workflow {
 	}
 
 	/**
+	 * Whether a competition's categories never reach a stage.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @param string $stage       The stage to check.
+	 * @return bool
+	 */
+	public function skips_stage( object $competition, string $stage ): bool {
+		return in_array( $stage, $this->skipped_stages( $competition ), true );
+	}
+
+	/**
 	 * The stages a competition's categories never reach. Members of a
 	 * competition taking several categories at once vote from home over days,
 	 * so there's no slideshow for the room before or during voting: no
-	 * Previewed, and no Slideshow shown.
+	 * Previewed, and no Slideshow shown. Judges go through the images at their
+	 * own pace, so a judged competition has no Previewed. Its preview can still
+	 * be played, but playing it doesn't move the category on.
 	 *
 	 * @since 0.7.0
 	 *
 	 * @param object $competition Competition row.
 	 * @return string[]
 	 */
-	public function skipped_stages( object $competition ): array {
-		return Ballots::takes_several_categories( $competition )
-			? array( self::STAGE_PREVIEWED, self::STAGE_SLIDESHOW_SHOWN )
-			: array();
+	private function skipped_stages( object $competition ): array {
+		if ( Ballots::takes_several_categories( $competition ) ) {
+			return array( self::STAGE_PREVIEWED, self::STAGE_SLIDESHOW_SHOWN );
+		}
+
+		return Ballots::is_judged( $competition ) ? array( self::STAGE_PREVIEWED ) : array();
 	}
 
 	/**
@@ -1021,7 +1038,7 @@ class Competition_Workflow {
 	 * @return string[]
 	 */
 	private function stages_voting_opens_from( object $competition ): array {
-		return in_array( self::STAGE_PREVIEWED, $this->skipped_stages( $competition ), true )
+		return $this->skips_stage( $competition, self::STAGE_PREVIEWED )
 			? array( self::STAGE_NOT_STARTED, self::STAGE_PREVIEWED )
 			: array( self::STAGE_PREVIEWED );
 	}

@@ -232,6 +232,27 @@ class Competition_Workflow_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Judges go through the images at their own pace, so there's nothing to
+	 * preview to the room first. The slideshow during voting isn't skipped.
+	 */
+	public function test_a_judged_competition_opens_voting_without_a_preview(): void {
+		$id = $this->create_competition( array( 'settings' => array( 'voting' => array( 'auth_mode' => 'judges' ) ) ) );
+		Entry_Fixtures::insert_entry( $id, 'colour', 1, array() );
+		$this->workflow->close_uploads( $id );
+
+		$this->assertTrue( $this->workflow->open_voting( $id, 'colour' ) );
+		$this->assertTrue( $this->workflow->advance( $id, 'colour', Competition_Workflow::STAGE_SLIDESHOW_SHOWN ) );
+		$this->assertSame( array( 'colour' ), $this->workflow->categories_accepting_votes( $this->row( $id ) ) );
+	}
+
+	public function test_playing_the_preview_in_a_judged_competition_doesnt_move_the_category_on(): void {
+		$id = $this->create_competition( array( 'settings' => array( 'voting' => array( 'auth_mode' => 'judges' ) ) ) );
+
+		$this->assertSame( 'wrong_stage', $this->workflow->advance( $id, 'colour', Competition_Workflow::STAGE_PREVIEWED )->get_error_code() );
+		$this->assertSame( Competition_Workflow::STAGE_NOT_STARTED, $this->workflow->stage( $this->row( $id ), 'colour' ) );
+	}
+
+	/**
 	 * Members vote from home over several days, so there's no slideshow to
 	 * preview the categories with first.
 	 */
