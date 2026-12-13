@@ -107,7 +107,9 @@ class Announcements_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( array(), $this->mail_recipients(), 'the page sends them in batches' );
 
 		$this->set_query( $query );
-		$this->assertSame( 1, $this->count_matching( $this->render_page(), '//*[@data-job-id="' . $query['job_id'] . '"]' ) );
+		$html = $this->render_page();
+		$this->assertSame( 1, $this->count_matching( $html, '//*[@data-job-id="' . $query['job_id'] . '"]' ) );
+		$this->assertSame( 1, $this->count_matching( $html, '//*[@data-photo-comp-reload-when-sent]' ), 'the rest of the page comes back once it is sent' );
 	}
 
 	public function test_while_its_being_sent_the_page_links_to_the_progress_instead_of_offering_to_send(): void {

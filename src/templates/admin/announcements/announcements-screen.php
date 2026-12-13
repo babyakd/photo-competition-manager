@@ -63,6 +63,9 @@ if ( '' !== $send['progress_url'] ) {
 	// The progress notice above says it already, and says when it's done.
 	if ( '' === $data['progress'] ) {
 		echo '<p><strong>' . esc_html__( 'This newsletter is still being sent.', 'photo-competition-manager' ) . '</strong> <a href="' . esc_url( $send['progress_url'] ) . '">' . esc_html__( 'See its progress', 'photo-competition-manager' ) . '</a></p>';
+	} else {
+		// admin-email-job.js reloads the page when it's done, to show what's left out below.
+		echo '<div data-photo-comp-reload-when-sent></div>';
 	}
 	echo '</div>';
 	return;
