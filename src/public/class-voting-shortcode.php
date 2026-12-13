@@ -268,14 +268,14 @@ class Voting_Shortcode {
 	 */
 	private function enqueue_voting_assets(): void {
 		// Enqueue main voting styles.
-		$style_asset = PHOTO_COMPETITION_MANAGER_DIR . '/assets/build/index.asset.php';
-		if ( file_exists( $style_asset ) ) {
-			$asset_data = require $style_asset;
+		$style = PHOTO_COMPETITION_MANAGER_DIR . '/assets/build/style-index.css';
+		if ( file_exists( $style ) ) {
+			// Not the version in index.asset.php: that only changes with the script, so browsers would keep old styles after an update.
 			wp_enqueue_style(
 				'photo-competition-manager-voting',
 				PHOTO_COMPETITION_MANAGER_URL . 'assets/build/style-index.css',
 				array(),
-				$asset_data['version'] ?? PHOTO_COMPETITION_MANAGER_VERSION
+				md5_file( $style )
 			);
 		}
 

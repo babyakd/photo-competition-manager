@@ -113,6 +113,12 @@ html:has(.voting-gallery-view[open]) {
 .voting-gallery-stage {
 	grid-area: stage;
 	height: 100%;
+	// A sideways swipe moves between images, so the browser mustn't also take it as going back a page and lose the scores.
+	touch-action: pan-y pinch-zoom;
+
+	&.is-zoomed {
+		touch-action: auto;
+	}
 }
 
 // Themes often size every image in a post, e.g. `.entry-content img { max-width: 100%; height: auto }`,

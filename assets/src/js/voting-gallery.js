@@ -11,6 +11,15 @@ import { countScores, getScore, setScore } from './ballot-scores';
 	const SWIPE_DISTANCE = 50;
 
 	/**
+	 * Whether the page is pinched larger.
+	 *
+	 * @return {boolean} Whether it is.
+	 */
+	function isZoomed() {
+		return Boolean(window.visualViewport) && window.visualViewport.scale > 1;
+	}
+
+	/**
 	 * Make an element.
 	 *
 	 * @param {string} tag       Tag name.
@@ -186,12 +195,16 @@ import { countScores, getScore, setScore } from './ballot-scores';
 			links[current].scrollIntoView({ block: 'center' });
 		});
 
+		// The stylesheet keeps sideways swipes from the browser, but that would also stop a zoomed image being dragged sideways.
+		if (window.visualViewport) {
+			window.visualViewport.addEventListener('resize', () => stage.classList.toggle('is-zoomed', isZoomed()));
+		}
+
 		stage.addEventListener(
 			'touchstart',
 			(e) => {
 				// Two fingers pinch, and one moves around an image already zoomed in on.
-				const zoomed = window.visualViewport && window.visualViewport.scale > 1;
-				touch = e.touches.length === 1 && !zoomed ? e.touches[0] : null;
+				touch = e.touches.length === 1 && !isZoomed() ? e.touches[0] : null;
 			},
 			{ passive: true }
 		);
