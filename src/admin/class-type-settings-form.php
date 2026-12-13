@@ -80,6 +80,7 @@ class Type_Settings_Form {
 				'password'            => sanitize_text_field( $this->get_post_string( 'voting_password' ) ),
 				'click_image_to_zoom' => '1' === $this->get_post_string( 'click_image_to_zoom' ),
 				'several_categories'  => '1' === $this->get_post_string( 'voting_several_categories' ),
+				'give_awards'         => '1' === $this->get_post_string( 'give_awards' ),
 			)
 		);
 		$settings['slideshow']  = array_merge(
@@ -192,6 +193,7 @@ class Type_Settings_Form {
 				'password'         => $voting['password'],
 				'click_to_zoom'    => (bool) ( $voting['click_image_to_zoom'] ?? false ),
 				'several'          => (bool) ( $voting['several_categories'] ?? false ),
+				'give_awards'      => (bool) ( $voting['give_awards'] ?? false ),
 				'score_matrix_str' => implode( ', ', $voting['score_matrix'] ),
 			)
 		);
