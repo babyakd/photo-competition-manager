@@ -40,7 +40,8 @@ const settle = () => jest.advanceTimersByTimeAsync( 0 );
 const seconds = ( count ) => jest.advanceTimersByTimeAsync( count * 1000 );
 const shown = () => document.querySelector( '.slideshow-current-image' ).getAttribute( 'src' );
 const text = ( selector ) => document.querySelector( selector ).textContent;
-const pressEscape = () => window.jQuery( document ).trigger( window.jQuery.Event( 'keydown', { key: 'Escape' } ) );
+const press = ( key ) => window.jQuery( document ).trigger( window.jQuery.Event( 'keydown', { key } ) );
+const pressEscape = () => press( 'Escape' );
 const isPlaying = () => 'none' !== document.getElementById( 'photo-comp-slideshow-modal' ).style.display;
 
 async function play( button, images = IMAGES ) {
@@ -106,6 +107,15 @@ describe( 'the score slideshow', () => {
 
 		expect( isPlaying() ).toBe( false );
 		expect( shown() ).toBe( '/1.jpg' );
+	} );
+
+	it( 'goes back from the first image to the last, for another look after it starts again', async () => {
+		await play( 'scores' );
+
+		press( 'ArrowLeft' );
+		await settle();
+
+		expect( shown() ).toBe( '/2.jpg' );
 	} );
 
 	it( 'stops when Escape only leaves full screen, as browsers keep that key press to themselves', async () => {

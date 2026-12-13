@@ -484,10 +484,19 @@
 			this.showImage(nextIndex, true);
 		}
 
+		/**
+		 * The index of the image before this one: the first stays put, unless the slideshow loops.
+		 */
+		indexBefore(index) {
+			if (index > 0) {
+				return index - 1;
+			}
+			return this.loops ? this.images.length - 1 : 0;
+		}
+
 		previousImage() {
-			const prevIndex = this.currentIndex === 0 ? 0 : this.currentIndex - 1;
 			// Pass true to restart auto-advance after image loads
-			this.showImage(prevIndex, true);
+			this.showImage(this.indexBefore(this.currentIndex), true);
 		}
 
 		startAutoAdvance() {
