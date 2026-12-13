@@ -13,6 +13,7 @@ use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Votes_Repository;
+use PhotoCompetitionManager\Service\Awards;
 use PhotoCompetitionManager\Service\Competition_Labels;
 use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Service\Entries;
@@ -181,6 +182,8 @@ class Results_Shortcode {
 		$name_header   = $interclub ? __( 'Photographer — Club', 'photo-competition-manager' ) : __( 'Member', 'photo-competition-manager' );
 		$club_rankings = $interclub && ! $hide_names ? $this->ranking->rank_clubs( (int) $competition->id, $rankings ) : array();
 		$labels        = new Competition_Labels();
+		$awards        = Awards::enabled( $competition ) ? $this->workflow->awards( $competition ) : array();
+		$award_labels  = Awards::labels();
 
 		?>
 		<div class="photo-comp-results">
@@ -266,6 +269,7 @@ class Results_Shortcode {
 													$image       = $result['image'];
 													$member      = $result['member'];
 													$total_score = $result['total_score'];
+													$award       = $image ? ( $awards[ (int) $image->id ] ?? '' ) : '';
 													$position    = $result['position'];
 													// A recorded entry deleted since has no image. Entry files are named
 													// after the member, so with names hidden the name-free permalink is used.
@@ -300,7 +304,7 @@ class Results_Shortcode {
 														<?php if ( ! $hide_names ) : ?>
 															<td class="member-name" data-label="<?php echo esc_attr( $name_header ); ?>"><?php echo esc_html( $labels->entry_by( $competition, $image, $member ) ); ?></td>
 														<?php endif; ?>
-														<td class="score" data-label="<?php esc_attr_e( 'Score', 'photo-competition-manager' ); ?>"><?php echo esc_html( number_format( $total_score, 0 ) ); ?></td>
+														<td class="score" data-label="<?php esc_attr_e( 'Score', 'photo-competition-manager' ); ?>"><?php echo esc_html( number_format( $total_score, 0 ) ) . ( '' === $award ? '' : ' <span class="photo-comp-award photo-comp-award-' . esc_attr( $award ) . '">' . esc_html( $award_labels[ $award ] ) . '</span>' ); ?></td>
 													</tr>
 												<?php endforeach; ?>
 											</tbody>

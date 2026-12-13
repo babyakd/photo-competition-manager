@@ -14,6 +14,7 @@ use PhotoCompetitionManager\Service\Public_Results;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Service\Actor;
+use PhotoCompetitionManager\Service\Awards;
 use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Service\Entries;
 use PhotoCompetitionManager\Support\Competition_Settings;
@@ -145,6 +146,66 @@ class Results_Shortcode_Test extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'class="result-thumbnail"', $html );
 		$this->assertStringNotContainsString( 'ann-example', $html );
+	}
+
+	/**
+	 * An awarded image's award is beside its score, and other images show none.
+	 */
+	public function test_an_awarded_image_shows_its_award_beside_its_score(): void {
+		$id      = (int) ( new Competitions_Repository() )->create(
+			array(
+				'type_id'    => Type_Fixtures::id(),
+				'title'      => 'Awards Night',
+				'slug'       => 'awards-night',
+				'open_date'  => '2019-03-01 00:00:00',
+				'close_date' => '2019-04-01 00:00:00',
+				'settings'   => array(
+					'categories' => array(
+						array(
+							'slug'  => 'colour',
+							'label' => 'Colour',
+							'quota' => 1,
+						),
+					),
+					'voting'     => array( 'give_awards' => true ),
+				),
+			)
+		);
+		$entries = array();
+		foreach ( array( 9, 8, 7, 6, 5, 4 ) as $score ) {
+			$entries[ $score ] = Entry_Fixtures::insert_scored_entry( $id, 'colour', 'Scored ' . $score, 'beginner', array( $score ) );
+		}
+		// The judges don't have to follow the scores.
+		foreach ( array( 'gold' => 7, 'silver' => 9, 'bronze' => 8, 'honourable_1' => 5, 'honourable_2' => 6 ) as $award => $score ) {
+			$this->assertTrue( ( new Awards() )->give( $id, 'colour', 'beginner', $award, $entries[ $score ] ) );
+		}
+		Workflow_Fixtures::publish_results( $id );
+
+		$this->assertSame( array( '9 Silver', '8 Bronze', '7 Gold', '6 Honourable Mention', '5 Honourable Mention', '4' ), $this->scores( 'awards-night' ) );
+
+		$competitions = new Competitions_Repository();
+		$settings     = json_decode( $competitions->find( $id )->settings, true );
+
+		$settings['voting']['give_awards'] = false;
+		$competitions->update( $id, array( 'settings' => $settings ) );
+		$this->assertSame( array( '9', '8', '7', '6', '5', '4' ), $this->scores( 'awards-night' ), 'With Give awards off none show.' );
+	}
+
+	/**
+	 * The text of each score cell on a competition's results page.
+	 *
+	 * @param string $slug Competition slug.
+	 * @return string[]
+	 */
+	private function scores( string $slug ): array {
+		$doc = new \DOMDocument();
+		@$doc->loadHTML( '<?xml encoding="utf-8"?>' . ( new Results_Shortcode() )->render( array( 'competition' => $slug ) ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A fragment.
+		$scores = array();
+		foreach ( ( new \DOMXPath( $doc ) )->query( '//td[@class="score"]' ) as $cell ) {
+			$scores[] = trim( (string) preg_replace( '/\s+/', ' ', $cell->textContent ) );
+		}
+
+		return $scores;
 	}
 
 	/**

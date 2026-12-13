@@ -162,6 +162,8 @@ Admins can upload or replace images for any member directly from the dashboard.
 - In a judged competition members get no voting links and the password doesn't work. They aren't sent "voting opened", and upload emails don't mention voting.
 - Public results pages and the results email show only the total and position. Admins can still see individual scores on the Results screen and in the export, where each judge is named, or shown as "Former judge #<id>" once deleted.
 - The Voting Controls screen shows which judges have scored the open category.
+- A type's **Give awards** setting (off by default; a new competition copies it, and its Settings tab can change it) has the judges pick a **Gold, Silver, Bronze and two Honourable Mentions** in each category and grade. It works whoever scores. The judges in the room decide, and the organiser enters their picks on the **Awards** page, in the Competitions menu after Results while any competition gives awards. It has a button for each category and grade with how many awards are given (3/5), five award slots, and a shortlist of the top scores: every image at each score, highest first, until there are at least five, so ties are never split. Images show their number and total score but no names, as the judges see the page. Click an image then an award, or an empty award then an image; clicking a filled award with no image picked empties it. An image holds one award at most.
+- Results of a competition that gives awards can't be published until every category and grade has all five, or one per image when it has fewer; the refusal names what's missing. The first time results are published locks the awards, and neither hiding the results nor resetting the competition unlocks them. Until then, a reset that clears votes clears their awards. The results page shows each award beside the image's score.
 
 ### 4.5 Slideshow Display
 - Separate shortcode (e.g. `[competition_slideshow]`) for admin use.
@@ -237,7 +239,7 @@ Admins can upload or replace images for any member directly from the dashboard.
   - `registration_open` and `registration_closes` (null for none): whether a `selected` competition takes registrations, and until when
   - Date normalization for open_date, close_date
   - `settings`: the competition's configuration (categories, upload limits, voting options)
-  - `workflow`: uploads closed, results published, each category's voting stage, and once entries are finalised, each category's run (entry ID → run position); also when it was last announced, the email job, how many members it was for and the sends before it that reached anyone. Only `Competition_Workflow` reads or writes it, so saving settings can't change it.
+  - `workflow`: uploads closed, results published, each category's voting stage, and once entries are finalised, each category's run (entry ID → run position), and the awards (entry ID → award) and whether they're locked; also when it was last announced, the email job, how many members it was for and the sends before it that reached anyone. Only `Competition_Workflow` reads or writes it, so saving settings can't change it.
 - `wp_photocomp_images`
   - id, member_id, competition_id, category, filename, random_number, created_at
 - `wp_photocomp_votes`
@@ -279,6 +281,7 @@ Admins can upload or replace images for any member directly from the dashboard.
 - Leaves out ungraded entries; the admin Results screen lists them with a warning
 - Once results are published, or the competition has closed, shows the recorded results: a member deleted since shows as "Former member" in their place, without an image
 - Shows position, image thumbnail, member name, category, score, and vote count
+- Shows an image's award beside its score when the competition gives awards
 - Responsive table design with mobile-friendly layout
 - Clickable thumbnails link to full-size images
 
@@ -302,6 +305,7 @@ Sections:
 5. **Voting** – Start/stop voting, monitor live results.
 6. **Emails** – Configure and send reminders.
 7. **Results** – View/export results, publish top 3 by grade.
+   **Awards** – Enter the judges' awards, for competitions that give them.
 8. **Archive** – Browse previous competitions and results.
 
 ---

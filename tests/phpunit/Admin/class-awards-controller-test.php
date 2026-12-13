@@ -134,17 +134,19 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 	}
 
 	/**
-	 * The plugin's submenu, registered afresh.
+	 * The titles in the plugin's submenu.
 	 *
 	 * @return string[]
 	 */
 	private function menu_titles(): array {
 		global $submenu;
 
-		unset( $submenu['photo-competition-manager'] );
 		( new Admin_Screen() )->register_menu();
+		$titles = array_column( $submenu['photo-competition-manager'], 0 );
+		// The menu is a global other tests read too.
+		unset( $submenu['photo-competition-manager'] );
 
-		return array_column( $submenu['photo-competition-manager'], 0 );
+		return $titles;
 	}
 
 	/**
