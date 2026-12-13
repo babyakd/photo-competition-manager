@@ -162,6 +162,7 @@ Admins can upload or replace images for any member directly from the dashboard.
 - In a judged competition members get no voting links and the password doesn't work. They aren't sent "voting opened", and upload emails don't mention voting.
 - Public results pages and the results email show only the total and position. Admins can still see individual scores on the Results screen and in the export, where each judge is named, or shown as "Former judge #<id>" once deleted.
 - The Voting Controls screen shows which judges have scored the open category.
+- Voting Controls starts a judged category at Open Voting. The preview slideshow is an optional button beside it, not a step.
 
 ### 4.5 Slideshow Display
 - Separate shortcode (e.g. `[competition_slideshow]`) for admin use.

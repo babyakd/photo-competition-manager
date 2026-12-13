@@ -4,8 +4,10 @@
  *
  * Reads $data keys: comp_id, category_slug, category_label,
  * total_categories, image_count, prereq_refusal, current_step,
- * steps, open_voting_hint, voting_open_here, open_voting_url,
- * close_voting_url, reset_panel (HTML, empty when Reset isn't offered).
+ * steps (keyed by the step number the workflow knows them by), open_voting_hint,
+ * voting_open_here, open_voting_url, close_voting_url, reset_panel (HTML,
+ * empty when Reset isn't offered), preview_duration (seconds, when the
+ * preview is offered beside Open Voting; null when it's a step of its own).
  *
  * @package PhotoCompetitionManager
  */
@@ -15,6 +17,7 @@ defined( 'ABSPATH' ) || exit;
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Included inside a method, so these are its locals.
 
 $is_ready = '' === $data['prereq_refusal'];
+$position = 0; // The number shown, which counts only the steps listed.
 ?>
 		<div id="focus-panel" class="postbox photo-comp-workflow-card"
 			data-competition-id="<?php echo esc_attr( $data['comp_id'] ); ?>"
@@ -48,15 +51,16 @@ $is_ready = '' === $data['prereq_refusal'];
 						$is_completed = $data['current_step'] > $step_num;
 						$is_active    = $data['current_step'] === $step_num && $is_ready;
 						$is_upcoming  = $data['current_step'] < $step_num || ! $is_ready;
+						++$position;
 						?>
 						<div class="photo-comp-step <?php echo $is_completed ? 'step-completed' : ''; ?> <?php echo $is_active ? 'step-active' : ''; ?> <?php echo $is_upcoming ? 'step-upcoming' : ''; ?>">
 							<div class="step-indicator">
 								<?php if ( $is_completed ) : ?>
 									<span class="step-circle step-circle-done">&#10003;</span>
 								<?php elseif ( $is_active ) : ?>
-									<span class="step-circle step-circle-active"><?php echo (int) $step_num; ?></span>
+									<span class="step-circle step-circle-active"><?php echo (int) $position; ?></span>
 								<?php else : ?>
-									<span class="step-circle step-circle-upcoming"><?php echo (int) $step_num; ?></span>
+									<span class="step-circle step-circle-upcoming"><?php echo (int) $position; ?></span>
 								<?php endif; ?>
 							</div>
 							<div class="step-content">
@@ -114,6 +118,19 @@ $is_ready = '' === $data['prereq_refusal'];
 												<a href="<?php echo esc_url( $data['open_voting_url'] ); ?>" class="button button-primary">
 													<?php esc_html_e( 'Open Voting', 'photo-competition-manager' ); ?>
 												</a>
+											<?php endif; ?>
+											<?php if ( null !== $data['preview_duration'] ) : ?>
+												<span class="step-separator">|</span>
+												<button type="button" class="button photo-competition-manager-start-slideshow"
+													data-competition-id="<?php echo esc_attr( $data['comp_id'] ); ?>"
+													data-category="<?php echo esc_attr( $data['category_slug'] ); ?>"
+													data-category-label="<?php echo esc_attr( $data['category_label'] ); ?>">
+													<?php esc_html_e( 'Play Preview (optional)', 'photo-competition-manager' ); ?> &#9654;
+												</button>
+												<label class="step-duration-label">
+													<?php esc_html_e( 'Duration:', 'photo-competition-manager' ); ?>
+													<input type="number" class="small-text photo-comp-step-duration" value="<?php echo esc_attr( $data['preview_duration'] ); ?>" min="0" max="120" step="1" />s
+												</label>
 											<?php endif; ?>
 										<?php elseif ( 'voting_close' === $step['type'] ) : ?>
 											<a href="<?php echo esc_url( $data['close_voting_url'] ); ?>" class="button button-primary">

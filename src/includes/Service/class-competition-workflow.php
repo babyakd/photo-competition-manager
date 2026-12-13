@@ -807,7 +807,7 @@ class Competition_Workflow {
 	/**
 	 * Whether voting may open on a category.
 	 *
-	 * @since 0.7.0 A competition taking several categories at once can open one while another takes votes, and without a preview.
+	 * @since 0.7.0 A competition taking several categories at once can open one while another takes votes. It and a judged competition open without a preview.
 	 *
 	 * @param object $competition   Competition row.
 	 * @param string $category_slug Category slug.
@@ -837,7 +837,9 @@ class Competition_Workflow {
 	 * The stages a competition's categories never reach. Members of a
 	 * competition taking several categories at once vote from home over days,
 	 * so there's no slideshow for the room before or during voting: no
-	 * Previewed, and no Slideshow shown.
+	 * Previewed, and no Slideshow shown. Judges go through the images at their
+	 * own pace, so a judged competition has no Previewed. Its preview can still
+	 * be played, but playing it doesn't move the category on.
 	 *
 	 * @since 0.7.0
 	 *
@@ -845,9 +847,11 @@ class Competition_Workflow {
 	 * @return string[]
 	 */
 	public function skipped_stages( object $competition ): array {
-		return Ballots::takes_several_categories( $competition )
-			? array( self::STAGE_PREVIEWED, self::STAGE_SLIDESHOW_SHOWN )
-			: array();
+		if ( Ballots::takes_several_categories( $competition ) ) {
+			return array( self::STAGE_PREVIEWED, self::STAGE_SLIDESHOW_SHOWN );
+		}
+
+		return Ballots::is_judged( $competition ) ? array( self::STAGE_PREVIEWED ) : array();
 	}
 
 	/**

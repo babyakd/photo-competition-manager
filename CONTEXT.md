@@ -118,7 +118,7 @@ Someone outside the club who scores a judged competition. The club keeps one lis
 _Avoid_: Adjudicator, voter (for a judge)
 
 **Judged competition**:
-A competition whose "Who scores" setting is Judges rather than the voting password or members' voting links. Only its judges score it: members get no voting links, the password doesn't work, they aren't sent "voting opened", and upload emails don't mention voting. Total score is the sum of the judges' scores. Public results pages and the results email show only the total and position; admins can still see individual scores.
+A competition whose "Who scores" setting is Judges rather than the voting password or members' voting links. Only its judges score it: members get no voting links, the password doesn't work, they aren't sent "voting opened", and upload emails don't mention voting. Total score is the sum of the judges' scores. Public results pages and the results email show only the total and position; admins can still see individual scores. Judges go through the images at their own pace, so a category opens for voting from Not started as well as from Previewed. An admin can still play the preview, which doesn't move the category on.
 
 **Reset**:
 Returning a category's voting stage to Not started, optionally clearing its votes. It lifts the rule that fixes a started category's entries (see **Voting stage**). Votes it keeps still stop entries being added to the category or moved in or out. It keeps finalised entries finalised, along with their run positions.

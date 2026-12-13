@@ -1075,9 +1075,9 @@ class Voting_Controller {
 	}
 
 	/**
-	 * Render the 5-step workflow for a category inside a postbox.
+	 * Render the workflow steps for a category inside a postbox.
 	 *
-	 * Replaces the old render_category_control_panel() method.
+	 * @since 0.7.0 A competition that skips the preview starts at Open Voting.
 	 *
 	 * @param array $category_data    Category data array with competition, settings, etc.
 	 * @param array $settings         The competition's settings.
@@ -1093,13 +1093,19 @@ class Voting_Controller {
 		$current_step   = $category_data['current_step'] ?? 1;
 		$comp_id        = (int) $competition->id;
 
+		// Without a preview step, a category starts at Open Voting.
+		$skips_preview = in_array( Competition_Workflow::STAGE_PREVIEWED, $this->workflow->skipped_stages( $competition ), true );
+		if ( $skips_preview ) {
+			$current_step = max( 2, $current_step );
+		}
+
 		// Duration defaults from the competition's settings.
 		$preview_duration  = $settings['slideshow']['preview_duration'] ?? 10;
 		$voting_duration   = $settings['slideshow']['voting_duration'] ?? 15;
 		$critique_duration = $settings['slideshow']['critique_duration'] ?? 0;
 
 		// Why the workflow can't start, and why Open Voting is disabled.
-		// Only the previewed step shows the Open Voting button.
+		// Only the Open Voting step shows the button.
 		$ready_check      = $this->workflow->can_start_voting( $competition );
 		$prereq_refusal   = is_wp_error( $ready_check ) ? $ready_check->get_error_message() : '';
 		$open_check       = '' === $prereq_refusal && Competition_Workflow::STAGE_PREVIEWED === self::STEP_STAGES[ $current_step ]
@@ -1203,6 +1209,10 @@ class Voting_Controller {
 			),
 		);
 
+		if ( $skips_preview ) {
+			unset( $steps[1] );
+		}
+
 		return $this->render_template(
 			'admin/voting/workflow-steps.php',
 			array(
@@ -1231,6 +1241,7 @@ class Voting_Controller {
 					)
 					: '',
 				'steps'            => $steps,
+				'preview_duration' => $skips_preview ? $preview_duration : null,
 			)
 		);
 	}
