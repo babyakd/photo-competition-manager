@@ -131,8 +131,13 @@ class Announcements_Controller_Test extends Admin_Controller_Test_Case {
 		$this->send();
 		$this->assertContains( 'already_announced', $this->settings_error_codes( self::GROUP ) );
 
+		$this->seed_member( 'Bob' );
 		$this->send_all( array( 'again' => '1' ) );
-		$this->assertCount( 2, $this->mail_recipients() );
+		$this->assertCount( 3, $this->mail_recipients() );
+
+		$html = $this->render_page();
+		$this->assertStringContainsString( 'to 1 member.', $html, 'the first send is still shown' );
+		$this->assertStringContainsString( 'to 2 members.', $html );
 	}
 
 	public function test_sending_needs_the_competitions_own_nonce(): void {

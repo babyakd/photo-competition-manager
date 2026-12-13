@@ -204,15 +204,24 @@ class Competition_Announcement {
 			return new WP_Error( 'competition_not_upcoming', __( 'Only a competition that hasn\'t opened yet can be announced.', 'photo-competition-manager' ) );
 		}
 
-		$last = $this->workflow->announced( $competition );
+		$last    = $this->last_sent( $competition, $email_jobs );
+		$earlier = array();
 		if ( $last ) {
-			$job = $email_jobs->get_job( $last['job_id'] );
-			if ( $job && Email_Job_Manager::is_unfinished( $job ) ) {
+			if ( '' !== $last['job_id'] ) {
 				return $last['job_id'];
 			}
 
 			if ( ! $again ) {
 				return new WP_Error( 'already_announced', __( 'This newsletter was already sent. Tick the box to send it again.', 'photo-competition-manager' ) );
+			}
+
+			// Kept, so a send that fails doesn't hide one that reached people.
+			$earlier = $last['earlier'];
+			if ( $last['count'] ) {
+				$earlier[] = array(
+					'at'    => $last['at'],
+					'count' => $last['count'],
+				);
 			}
 		}
 
@@ -228,7 +237,7 @@ class Competition_Announcement {
 		}
 
 		// Unrecorded, it could be sent to everyone again without confirming.
-		$recorded = $this->workflow->record_announced( $competition_id, $job_id, count( $member_ids ) );
+		$recorded = $this->workflow->record_announced( $competition_id, $job_id, count( $member_ids ), $earlier );
 		if ( is_wp_error( $recorded ) ) {
 			$email_jobs->discard_job( $job_id, $recorded->get_error_message() );
 			return $recorded;
@@ -246,8 +255,9 @@ class Competition_Announcement {
 	 *
 	 * @param object            $competition Competition row.
 	 * @param Email_Job_Manager $email_jobs  Email job queue.
-	 * @return array{at: string, count: int, job_id: string}|null When (UTC), to how many members and, while it's still
-	 *                                                            being sent, the email job, else ''. Null when it hasn't been.
+	 * @return array{at: string, count: int, job_id: string, earlier: array<int, array{at: string, count: int}>}|null
+	 *         When (UTC), to how many members, while it's still being sent the email job, else '', and the sends
+	 *         before it that reached anyone, oldest first. Null when it hasn't been.
 	 */
 	public function last_sent( object $competition, Email_Job_Manager $email_jobs ): ?array {
 		$last = $this->workflow->announced( $competition );
@@ -260,9 +270,10 @@ class Competition_Announcement {
 		$sending = $job && Email_Job_Manager::is_unfinished( $job );
 
 		return array(
-			'at'     => $last['at'],
-			'count'  => $job && ! $sending ? $job['sent_count'] : $last['count'],
-			'job_id' => $sending ? $last['job_id'] : '',
+			'at'      => $last['at'],
+			'count'   => $job && ! $sending ? $job['sent_count'] : $last['count'],
+			'job_id'  => $sending ? $last['job_id'] : '',
+			'earlier' => $last['earlier'],
 		);
 	}
 

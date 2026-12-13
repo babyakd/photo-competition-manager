@@ -8,8 +8,8 @@
  * => title, of those that haven't opened), $data['selected'] (competition ID,
  * or 0), $data['not_available'] (bool: the competition asked for can't be
  * sent), $data['templates_url'] and $data['send'], null without a
- * competition, else an array of count (members who'd be emailed), last_sent
- * (null, or at and count), progress_url (the progress of a send that hasn't
+ * competition, else an array of count (members who'd be emailed), sends
+ * (each time it was sent: at and count, oldest first), progress_url (the progress of a send that hasn't
  * finished, or ''), problem (why it can't be sent, or ''),
  * has_entry_link, preview (null, or name (who it's for), subject and
  * message), action, action_url, nonce_action and nonce_field.
@@ -68,14 +68,14 @@ if ( '' !== $send['progress_url'] ) {
 	return;
 }
 
-if ( $send['last_sent'] ) {
+foreach ( $send['sends'] as $sent ) {
 	echo '<p><strong>' . esc_html(
 		sprintf(
 			/* translators: 1: date and time, 2: number of members, such as "12 members" */
 			__( 'Already sent on %1$s, to %2$s.', 'photo-competition-manager' ),
-			$send['last_sent']['at'],
+			$sent['at'],
 			/* translators: %d: number of members */
-			sprintf( _n( '%d member', '%d members', $send['last_sent']['count'], 'photo-competition-manager' ), $send['last_sent']['count'] )
+			sprintf( _n( '%d member', '%d members', $sent['count'], 'photo-competition-manager' ), $sent['count'] )
 		)
 	) . '</strong></p>';
 }
@@ -116,7 +116,7 @@ if ( '' === $send['problem'] ) {
 	wp_nonce_field( $send['nonce_action'], $send['nonce_field'] );
 	echo '<input type="hidden" name="photo_competition_action" value="' . esc_attr( $send['action'] ) . '" />';
 	echo '<input type="hidden" name="competition_id" value="' . esc_attr( (string) $data['selected'] ) . '" />';
-	if ( $send['last_sent'] ) {
+	if ( $send['sends'] ) {
 		echo '<p><label><input type="checkbox" name="again" value="1" required /> ' . esc_html__( 'Send it again. Members who got it before will get it a second time.', 'photo-competition-manager' ) . '</label></p>';
 	}
 	echo '<p><button type="submit" class="button button-primary">' . esc_html(

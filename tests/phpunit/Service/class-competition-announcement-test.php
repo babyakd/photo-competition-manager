@@ -241,6 +241,23 @@ class Competition_Announcement_Test extends WP_UnitTestCase {
 		$this->assertCount( 2, $this->mail_recipients() );
 	}
 
+	public function test_a_resend_that_reaches_no_one_doesnt_hide_the_send_that_did(): void {
+		$competition = $this->competition( 10 );
+		$this->member( 'Ann' );
+		$this->member( 'Bob' );
+		$first = $this->queue( $competition );
+		$this->jobs->run_in_background( $first );
+
+		$this->fail_mail();
+		$this->send_all( $competition, true );
+		// Finished jobs are cleaned up, so the first send's count can't come from its job.
+		delete_option( Email_Job_Manager::OPTION_PREFIX . $first );
+
+		$last = $this->announcement->last_sent( $this->competitions->find( (int) $competition->id ), $this->jobs );
+		$this->assertSame( 0, $last['count'] );
+		$this->assertSame( array( 2 ), array_column( $last['earlier'], 'count' ) );
+	}
+
 	public function test_pressing_send_twice_carries_on_the_same_send(): void {
 		$competition = $this->competition( 10 );
 		$this->member( 'Ann' );

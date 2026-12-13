@@ -180,7 +180,13 @@ class Announcements_Controller {
 
 		return array(
 			'count'          => count( $recipients ),
-			'last_sent'      => $last_sent ? array( 'at' => $this->format_datetime( $last_sent['at'] ) ) + $last_sent : null,
+			'sends'          => array_map(
+				fn( array $sent ) => array(
+					'at'    => $this->format_datetime( $sent['at'] ),
+					'count' => $sent['count'],
+				),
+				$last_sent ? array_merge( $last_sent['earlier'], array( $last_sent ) ) : array()
+			),
 			'progress_url'   => $last_sent && '' !== $last_sent['job_id'] ? self::progress_url( (int) $competition->id, $last_sent['job_id'] ) : '',
 			'problem'        => is_wp_error( $entry_url ) ? $entry_url->get_error_message() : '',
 			'has_entry_link' => '' !== $entry_url,
