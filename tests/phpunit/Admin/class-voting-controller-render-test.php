@@ -1139,12 +1139,12 @@ class Voting_Controller_Render_Test extends Admin_Controller_Test_Case {
 		$comp_id = $this->seed_judged_competition();
 		$this->competitions->save_workflow( $comp_id, array( 'uploads_closed' => true ) );
 
-		$html = $this->render_html();
+		$html   = $this->render_html();
+		$active = '//*[contains(@class, "step-active")]';
 
-		$this->assertSame( 1, preg_match( '/class="photo-comp-step\b[^"]*step-active[^"]*">(?:(?!class="photo-comp-step\b).)*/s', $html, $active ) );
-		$this->assertStringContainsString( 'action=open_category_voting', $active[0] );
-		$this->assertStringContainsString( 'photo-competition-manager-start-slideshow', $active[0] );
-		$this->assertStringNotContainsString( 'photo-comp-continue-step', $active[0], 'Nothing to continue past.' );
+		$this->assertSame( 1, $this->count_matching( $html, $active . '//a[contains(@href, "action=open_category_voting")]' ) );
+		$this->assertSame( 1, $this->count_matching( $html, $active . '//button[contains(@class, "photo-competition-manager-start-slideshow")]' ) );
+		$this->assertSame( 0, $this->count_matching( $html, $active . '//button[contains(@class, "photo-comp-continue-step")]' ), 'Nothing to continue past.' );
 		preg_match_all( '/class="step-circle [^"]*">([^<]+)</', $html, $circles );
 		$this->assertSame( array( '1', '2', '3', '4' ), $circles[1], 'Open Voting is step 1 of 4.' );
 	}

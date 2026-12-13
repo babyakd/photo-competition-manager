@@ -5,7 +5,7 @@
  * Reads $data keys: comp_id, category_slug, category_label,
  * total_categories, image_count, prereq_refusal, current_step,
  * steps (keyed by the step number the workflow knows them by; one with a
- * duration offers a slideshow), open_voting_hint, voting_open_here,
+ * duration and start_label offers a slideshow), open_voting_hint, voting_open_here,
  * open_voting_url, close_voting_url, reset_panel (HTML, empty when Reset
  * isn't offered).
  *
@@ -51,6 +51,7 @@ $position = 0; // The number shown, which counts only the steps listed.
 						$is_completed = $data['current_step'] > $step_num;
 						$is_active    = $data['current_step'] === $step_num && $is_ready;
 						$is_upcoming  = $data['current_step'] < $step_num || ! $is_ready;
+						$is_slideshow = 'slideshow' === $step['type'];
 						++$position;
 						?>
 						<div class="photo-comp-step <?php echo $is_completed ? 'step-completed' : ''; ?> <?php echo $is_active ? 'step-active' : ''; ?> <?php echo $is_upcoming ? 'step-upcoming' : ''; ?>">
@@ -91,47 +92,37 @@ $position = 0; // The number shown, which counts only the steps listed.
 													<?php esc_html_e( 'Open Voting', 'photo-competition-manager' ); ?>
 												</a>
 											<?php endif; ?>
-											<?php if ( isset( $step['duration'] ) ) : ?>
-												<span class="step-separator">|</span>
-											<?php endif; ?>
 										<?php elseif ( 'voting_close' === $step['type'] ) : ?>
 											<a href="<?php echo esc_url( $data['close_voting_url'] ); ?>" class="button button-primary">
 												<?php esc_html_e( 'Close Voting', 'photo-competition-manager' ); ?>
 											</a>
 										<?php endif; ?>
 										<?php if ( isset( $step['duration'] ) ) : ?>
-											<button type="button" class="button <?php echo 'slideshow' === $step['type'] ? 'button-primary ' : ''; ?>photo-competition-manager-start-slideshow"
+											<?php if ( ! $is_slideshow ) : ?>
+												<span class="step-separator">|</span>
+											<?php endif; ?>
+											<button type="button" class="button <?php echo $is_slideshow ? 'button-primary ' : ''; ?>photo-competition-manager-start-slideshow"
 												data-competition-id="<?php echo esc_attr( $data['comp_id'] ); ?>"
 												data-category="<?php echo esc_attr( $data['category_slug'] ); ?>">
-												<?php
-												if ( 1 === $step_num ) {
-													esc_html_e( 'Start Preview', 'photo-competition-manager' );
-												} elseif ( 2 === $step_num ) {
-													esc_html_e( 'Play Preview (optional)', 'photo-competition-manager' );
-												} elseif ( 5 === $step_num ) {
-													esc_html_e( 'Start Critique', 'photo-competition-manager' );
-												} else {
-													esc_html_e( 'Start Slideshow', 'photo-competition-manager' );
-												}
-												?>
+												<?php echo esc_html( $step['start_label'] ); ?>
 												&#9654;
 											</button>
-											<?php if ( 'slideshow' === $step['type'] ) : ?>
+											<?php if ( $is_slideshow ) : ?>
 												<span class="step-separator">|</span>
 											<?php endif; ?>
 											<label class="step-duration-label">
 												<?php esc_html_e( 'Duration:', 'photo-competition-manager' ); ?>
 												<input type="number" class="small-text photo-comp-step-duration" value="<?php echo esc_attr( $step['duration'] ); ?>" min="0" max="120" step="1" />s
 											</label>
-										<?php endif; ?>
-										<?php if ( 'slideshow' === $step['type'] ) : ?>
-											<span class="step-separator">|</span>
-											<button type="button" class="button photo-comp-continue-step"
-												data-competition-id="<?php echo esc_attr( $data['comp_id'] ); ?>"
-												data-category="<?php echo esc_attr( $data['category_slug'] ); ?>"
-												data-next-step="<?php echo esc_attr( $step_num + 1 ); ?>">
-												<?php esc_html_e( 'Continue', 'photo-competition-manager' ); ?> &rarr;
-											</button>
+											<?php if ( $is_slideshow ) : ?>
+												<span class="step-separator">|</span>
+												<button type="button" class="button photo-comp-continue-step"
+													data-competition-id="<?php echo esc_attr( $data['comp_id'] ); ?>"
+													data-category="<?php echo esc_attr( $data['category_slug'] ); ?>"
+													data-next-step="<?php echo esc_attr( $step_num + 1 ); ?>">
+													<?php esc_html_e( 'Continue', 'photo-competition-manager' ); ?> &rarr;
+												</button>
+											<?php endif; ?>
 										<?php endif; ?>
 									</div>
 								<?php elseif ( $is_upcoming && ! $is_completed ) : ?>

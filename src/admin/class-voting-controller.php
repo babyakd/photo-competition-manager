@@ -42,7 +42,8 @@ class Voting_Controller {
 	use Form_Rendering;
 
 	/**
-	 * The step number the page shows for each voting stage.
+	 * The number the workflow steps know each voting stage by. The page counts
+	 * only the steps it lists, so it can show a lower one.
 	 */
 	const STEP_STAGES = array(
 		1 => Competition_Workflow::STAGE_NOT_STARTED,
@@ -1175,6 +1176,7 @@ class Voting_Controller {
 				'description' => __( 'Show images to the room before opening voting', 'photo-competition-manager' ),
 				'type'        => 'slideshow',
 				'duration'    => $preview_duration,
+				'start_label' => __( 'Start Preview', 'photo-competition-manager' ),
 				'optional'    => true,
 			),
 			2 => array(
@@ -1192,6 +1194,7 @@ class Voting_Controller {
 					: __( 'Display images on projector while members vote on their phones', 'photo-competition-manager' ),
 				'type'        => 'slideshow',
 				'duration'    => $voting_duration,
+				'start_label' => __( 'Start Slideshow', 'photo-competition-manager' ),
 				'optional'    => true,
 			),
 			4 => array(
@@ -1205,14 +1208,16 @@ class Voting_Controller {
 				'description' => __( 'Manual slideshow for discussion', 'photo-competition-manager' ),
 				'type'        => 'slideshow',
 				'duration'    => $critique_duration,
+				'start_label' => __( 'Start Critique', 'photo-competition-manager' ),
 				'optional'    => true,
 			),
 		);
 
-		// The preview moves beside Open Voting, which takes its duration.
+		// The preview moves beside Open Voting.
 		if ( $skips_preview ) {
 			unset( $steps[1] );
-			$steps[2]['duration'] = $preview_duration;
+			$steps[2]['duration']    = $preview_duration;
+			$steps[2]['start_label'] = __( 'Play Preview (optional)', 'photo-competition-manager' );
 		}
 
 		return $this->render_template(
