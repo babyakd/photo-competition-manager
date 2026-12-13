@@ -716,6 +716,24 @@ class Competition_Workflow {
 	}
 
 	/**
+	 * Whether the competition's scores may be shown to the room: voting has
+	 * closed in every category with entries, so nobody who sees them can
+	 * still vote.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @return true|WP_Error 'voting_not_finished'.
+	 */
+	public function can_show_scores( object $competition ) {
+		if ( $this->categories_at_voting( $competition ) || $this->categories_to_open( $competition ) ) {
+			return new WP_Error( 'voting_not_finished', __( 'Close voting in every category before showing the scores.', 'photo-competition-manager' ) );
+		}
+
+		return true;
+	}
+
+	/**
 	 * Publish the results, recording them first.
 	 *
 	 * Publishing again replaces the record, as the votes can change while

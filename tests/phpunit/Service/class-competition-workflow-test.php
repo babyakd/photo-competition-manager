@@ -1201,4 +1201,46 @@ class Competition_Workflow_Test extends WP_UnitTestCase {
 
 		return $id;
 	}
+
+	/**
+	 * Stages at which a category still has votes to come.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function stages_before_voting_closes(): array {
+		return array(
+			'not started'     => array( Competition_Workflow::STAGE_NOT_STARTED ),
+			'previewed'       => array( Competition_Workflow::STAGE_PREVIEWED ),
+			'voting'          => array( Competition_Workflow::STAGE_VOTING ),
+			'slideshow shown' => array( Competition_Workflow::STAGE_SLIDESHOW_SHOWN ),
+		);
+	}
+
+	/**
+	 * @dataProvider stages_before_voting_closes
+	 *
+	 * @param string $stage Mono's stage.
+	 */
+	public function test_scores_stay_hidden_until_voting_closes_in_every_category( string $stage ): void {
+		$id = $this->create_competition();
+		Entry_Fixtures::insert_scored_entry( $id, 'colour', 'Jane', 'beginner', array( 9 ) );
+		Entry_Fixtures::insert_scored_entry( $id, 'mono', 'John', 'beginner', array( 8 ) );
+		$stages = array( 'colour' => Competition_Workflow::STAGE_DONE );
+
+		$this->competitions->save_workflow( $id, array( 'stages' => $stages + array( 'mono' => $stage ) ) );
+		$refused = $this->workflow->can_show_scores( $this->row( $id ) );
+		$this->competitions->save_workflow( $id, array( 'stages' => $stages + array( 'mono' => Competition_Workflow::STAGE_CRITIQUE ) ) );
+		$allowed = $this->workflow->can_show_scores( $this->row( $id ) );
+
+		$this->assertWPError( $refused );
+		$this->assertTrue( $allowed );
+	}
+
+	public function test_a_category_with_no_entries_does_not_hold_scores_back(): void {
+		$id = $this->create_competition();
+		Entry_Fixtures::insert_scored_entry( $id, 'colour', 'Jane', 'beginner', array( 9 ) );
+		$this->competitions->save_workflow( $id, array( 'stages' => array( 'colour' => Competition_Workflow::STAGE_DONE ) ) );
+
+		$this->assertTrue( $this->workflow->can_show_scores( $this->row( $id ) ) );
+	}
 }

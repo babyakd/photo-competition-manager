@@ -79,8 +79,7 @@ $is_ready = '' === $data['prereq_refusal'];
 										<?php if ( 'slideshow' === $step['type'] ) : ?>
 											<button type="button" class="button button-primary photo-competition-manager-start-slideshow"
 												data-competition-id="<?php echo esc_attr( $data['comp_id'] ); ?>"
-												data-category="<?php echo esc_attr( $data['category_slug'] ); ?>"
-												data-category-label="<?php echo esc_attr( $data['category_label'] ); ?>">
+												data-category="<?php echo esc_attr( $data['category_slug'] ); ?>">
 												<?php
 												if ( 1 === $step_num ) {
 													esc_html_e( 'Start Preview', 'photo-competition-manager' );
