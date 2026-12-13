@@ -80,12 +80,9 @@ html:has(.voting-gallery-view[open]) {
 	}
 }
 
-.photo-comp-voting .voting-gallery-title {
+.voting-gallery-title {
 	grid-area: title;
 	margin: 0;
-	padding: 0;
-	border: 0;
-	color: #fff;
 	font-size: 1.125rem;
 	text-align: start;
 	white-space: nowrap;

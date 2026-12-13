@@ -4,7 +4,7 @@
  * Ensures all images have received a vote before allowing form submission.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { countScores, getScore } from './ballot-scores';
+import { getScore } from './ballot-scores';
 
 (function () {
 	'use strict';
@@ -74,14 +74,20 @@ import { countScores, getScore } from './ballot-scores';
 	}
 
 	/**
-	 * Mark the images that still need a vote.
+	 * Mark the images that still need a vote, and count the rest.
 	 *
 	 * @param {HTMLFormElement} form The voting form.
+	 * @return {{scored: number, total: number}} How many images have a vote, out of how many.
 	 */
 	function markMissingVotes(form) {
-		form.querySelectorAll('.voting-image-item').forEach((item) => {
-			item.classList.toggle('vote-missing', getScore(item) === '');
+		const items = form.querySelectorAll('.voting-image-item');
+		let scored = 0;
+		items.forEach((item) => {
+			const missing = getScore(item) === '';
+			item.classList.toggle('vote-missing', missing);
+			scored += missing ? 0 : 1;
 		});
+		return { scored, total: items.length };
 	}
 
 	/**
@@ -91,8 +97,7 @@ import { countScores, getScore } from './ballot-scores';
 	 * @return {boolean} True if all images have votes, false otherwise.
 	 */
 	function validateAllImagesVoted(form) {
-		markMissingVotes(form);
-		const { scored, total } = countScores(form);
+		const { scored, total } = markMissingVotes(form);
 		return scored === total;
 	}
 
@@ -102,8 +107,7 @@ import { countScores, getScore } from './ballot-scores';
 	 * @param {HTMLFormElement} form The voting form.
 	 */
 	function updateVoteCounter(form) {
-		markMissingVotes(form);
-		const { scored: votedCount, total: totalImages } = countScores(form);
+		const { scored: votedCount, total: totalImages } = markMissingVotes(form);
 
 		// Update or create counter
 		let counter = form.querySelector('.vote-counter');

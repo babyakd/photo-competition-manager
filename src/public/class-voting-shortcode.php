@@ -279,23 +279,7 @@ class Voting_Shortcode {
 			);
 		}
 
-		foreach ( array( 'voting-validation', 'voting-gallery' ) as $script ) {
-			$handle       = 'photo-competition-manager-' . $script;
-			$script_asset = PHOTO_COMPETITION_MANAGER_DIR . '/assets/build/' . $script . '.asset.php';
-			if ( file_exists( $script_asset ) ) {
-				$asset_data = require $script_asset;
-				wp_enqueue_script(
-					$handle,
-					PHOTO_COMPETITION_MANAGER_URL . 'assets/build/' . $script . '.js',
-					$asset_data['dependencies'] ?? array(),
-					$asset_data['version'] ?? PHOTO_COMPETITION_MANAGER_VERSION,
-					true
-				);
-			}
-
-			// The script's messages come from the plugin's language pack, like the rest of the page.
-			wp_set_script_translations( $handle, 'photo-competition-manager' );
-		}
+		$this->enqueue_script( 'voting-validation' );
 
 		// Enqueue redirect button handler.
 		wp_register_script( 'photo-comp-voting-redirect', '', array(), PHOTO_COMPETITION_MANAGER_VERSION, true );
@@ -316,6 +300,32 @@ class Voting_Shortcode {
 		";
 
 		wp_add_inline_script( 'photo-comp-voting-redirect', $inline_script );
+	}
+
+	/**
+	 * Enqueue one of the voting page's built scripts.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param string $script The script's file name, without its extension.
+	 * @return void
+	 */
+	private function enqueue_script( string $script ): void {
+		$handle       = 'photo-competition-manager-' . $script;
+		$script_asset = PHOTO_COMPETITION_MANAGER_DIR . '/assets/build/' . $script . '.asset.php';
+		if ( file_exists( $script_asset ) ) {
+			$asset_data = require $script_asset;
+			wp_enqueue_script(
+				$handle,
+				PHOTO_COMPETITION_MANAGER_URL . 'assets/build/' . $script . '.js',
+				$asset_data['dependencies'] ?? array(),
+				$asset_data['version'] ?? PHOTO_COMPETITION_MANAGER_VERSION,
+				true
+			);
+		}
+
+		// The script's messages come from the plugin's language pack, like the rest of the page.
+		wp_set_script_translations( $handle, 'photo-competition-manager' );
 	}
 
 	/**
@@ -349,6 +359,10 @@ class Voting_Shortcode {
 		$outcome = isset( $_GET['ballot'] ) ? sanitize_key( wp_unslash( $_GET['ballot'] ) ) : '';
 		if ( 'cast' === $outcome || 'already_cast' === $outcome ) {
 			return $this->render_outcome( $competition, $outcome, $auth_mode );
+		}
+
+		if ( $this->is_gallery( $competition ) ) {
+			$this->enqueue_script( 'voting-gallery' );
 		}
 
 		// Branch based on authentication mode.
@@ -602,12 +616,7 @@ class Voting_Shortcode {
 	private function render_voting_interface( object $competition, string $message, ?Voter $voter, array $settings, array $submitted_votes, string $token_string, array $view ): void {
 		$voting_config = Competition_Settings::get_voting_config( $settings );
 		$labels        = Competition_Settings::category_labels( $settings );
-
-		// Get score matrix, UI type, and image click setting.
-		$score_matrix       = $voting_config['score_matrix'];
-		$is_gallery         = $this->is_gallery( $competition );
-		$link_to_full_image = $is_gallery || ! empty( $voting_config['click_image_to_zoom'] );
-		$voting_ui_type     = Competition_Settings::get_voting_ui_type( $settings );
+		$score_matrix  = $voting_config['score_matrix'];
 
 		?>
 		<div class="photo-comp-voting">
@@ -726,9 +735,7 @@ class Voting_Shortcode {
 					);
 				?>
 					</p>
-					<?php if ( $is_gallery ) : ?>
-					<p><?php esc_html_e( 'Select an image to see it full screen and score it there. Move between images with the arrow keys, a swipe or the buttons.', 'photo-competition-manager' ); ?></p>
-					<?php endif; ?>
+					<?php $this->render_gallery_instructions( $competition ); ?>
 					<p><strong><?php echo esc_html( $view['instructions_rule'] ); ?></strong></p>
 					<?php if ( $view['anonymity_notice'] ) : ?>
 					<p class="anonymity-notice" style="color: #666; font-style: italic;">
@@ -738,53 +745,13 @@ class Voting_Shortcode {
 				</div>
 
 				<!-- Voting form -->
-				<form method="post" class="voting-form<?php echo $is_gallery ? ' voting-gallery' : ''; ?>" id="voting-form">
+				<form method="post" class="voting-form<?php echo $this->is_gallery( $competition ) ? ' voting-gallery' : ''; ?>" id="voting-form">
 					<?php wp_nonce_field( $view['nonce_action'], 'photo_competition_vote_nonce' ); ?>
 					<?php if ( $view['post_category'] ) : ?>
 						<input type="hidden" name="category" value="<?php echo esc_attr( $category ); ?>" />
 					<?php endif; ?>
 
-					<div class="images-grid">
-						<?php foreach ( $images as $image ) : ?>
-							<?php
-							$urls      = $this->entries->public_urls( $competition, $image );
-							$image_url = $urls['full'];
-							$thumb_url = $urls['thumb'] ? $urls['thumb'] : $urls['full'];
-							?>
-							<div class="voting-image-item" data-image-id="<?php echo esc_attr( $image->id ); ?>">
-								<div class="image-wrapper">
-									<?php if ( '' !== $image_url ) : ?>
-										<?php
-										// translators: %d: image random number.
-										$alt = sprintf( __( 'Image %d', 'photo-competition-manager' ), $image->random_number );
-										?>
-										<?php if ( $link_to_full_image ) : ?>
-											<a href="<?php echo esc_url( $image_url ); ?>" target="_blank" rel="noopener noreferrer" class="image-link">
-												<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" />
-											</a>
-										<?php else : ?>
-											<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" />
-										<?php endif; ?>
-									<?php else : ?>
-										<div class="image-unavailable"><?php esc_html_e( 'Image unavailable', 'photo-competition-manager' ); ?></div>
-									<?php endif; ?>
-									<div class="image-number">#<?php echo esc_html( $image->random_number ); ?></div>
-								</div>
-							<?php
-							$selected_score = (string) ( $submitted_votes[ $image->id ] ?? '' );
-							$field_name     = 'votes[' . $image->id . ']';
-							$control_id     = 'vote_' . $image->id;
-							$this->render_vote_selector_control(
-								$field_name,
-								$control_id,
-								$score_matrix,
-								$voting_ui_type,
-								$selected_score
-							);
-							?>
-							</div>
-						<?php endforeach; ?>
-					</div>
+					<?php $this->render_images_grid( $competition, $images, $submitted_votes, 'vote_', $settings ); ?>
 
 					<?php if ( ! empty( $view['ask_password'] ) ) : ?>
 						<p class="voting-password">
@@ -817,6 +784,83 @@ class Voting_Shortcode {
 	 */
 	private function is_gallery( object $competition ): bool {
 		return Ballots::is_judged( $competition ) || Ballots::takes_several_categories( $competition );
+	}
+
+	/**
+	 * Tell the voter how to use the voting gallery, if the ballot is one.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition object.
+	 * @return void
+	 */
+	private function render_gallery_instructions( object $competition ): void {
+		if ( ! $this->is_gallery( $competition ) ) {
+			return;
+		}
+
+		echo '<p>' . esc_html__( 'Select an image to see it full screen and score it there. Move between images with the arrow keys, a swipe or the buttons.', 'photo-competition-manager' ) . '</p>';
+	}
+
+	/**
+	 * Render a ballot's images, each with its number and score picker.
+	 *
+	 * The voting gallery's script relies on this markup.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object            $competition       Competition object.
+	 * @param array             $images            The category's images.
+	 * @param array<int,string> $scores            Image ID => score already picked.
+	 * @param string            $control_id_prefix Start of each picker's ID, unique to the ballot.
+	 * @param array             $settings          Competition settings.
+	 * @return void
+	 */
+	private function render_images_grid( object $competition, array $images, array $scores, string $control_id_prefix, array $settings ): void {
+		$voting_config      = Competition_Settings::get_voting_config( $settings );
+		$voting_ui_type     = Competition_Settings::get_voting_ui_type( $settings );
+		$link_to_full_image = $this->is_gallery( $competition ) || ! empty( $voting_config['click_image_to_zoom'] );
+
+		?>
+		<div class="images-grid">
+			<?php foreach ( $images as $image ) : ?>
+				<?php
+				$urls      = $this->entries->public_urls( $competition, $image );
+				$image_url = $urls['full'];
+				$thumb_url = $urls['thumb'] ? $urls['thumb'] : $urls['full'];
+				?>
+				<div class="voting-image-item" data-image-id="<?php echo esc_attr( $image->id ); ?>">
+					<div class="image-wrapper">
+						<?php if ( '' !== $image_url ) : ?>
+							<?php
+							// translators: %d: image random number.
+							$alt = sprintf( __( 'Image %d', 'photo-competition-manager' ), $image->random_number );
+							?>
+							<?php if ( $link_to_full_image ) : ?>
+								<a href="<?php echo esc_url( $image_url ); ?>" target="_blank" rel="noopener noreferrer" class="image-link">
+									<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" />
+								</a>
+							<?php else : ?>
+								<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" />
+							<?php endif; ?>
+						<?php else : ?>
+							<div class="image-unavailable"><?php esc_html_e( 'Image unavailable', 'photo-competition-manager' ); ?></div>
+						<?php endif; ?>
+						<div class="image-number">#<?php echo esc_html( $image->random_number ); ?></div>
+					</div>
+					<?php
+					$this->render_vote_selector_control(
+						'votes[' . $image->id . ']',
+						$control_id_prefix . $image->id,
+						$voting_config['score_matrix'],
+						$voting_ui_type,
+						(string) ( $scores[ $image->id ] ?? '' )
+					);
+					?>
+				</div>
+			<?php endforeach; ?>
+		</div>
+		<?php
 	}
 
 	/**
@@ -899,13 +943,9 @@ class Voting_Shortcode {
 			}
 		);
 
-		// Get score matrix and image click setting.
-		$score_matrix       = $voting_config['score_matrix'];
-		$voting_password    = $voting_config['password'] ?? '';
-		$password_enabled   = '' !== $voting_password;
-		$is_gallery         = $this->is_gallery( $competition );
-		$link_to_full_image = $is_gallery || ! empty( $voting_config['click_image_to_zoom'] );
-		$voting_ui_type     = Competition_Settings::get_voting_ui_type( $settings );
+		$score_matrix     = $voting_config['score_matrix'];
+		$voting_password  = $voting_config['password'] ?? '';
+		$password_enabled = '' !== $voting_password;
 
 		?>
 		<div class="photo-comp-voting">
@@ -984,14 +1024,12 @@ class Voting_Shortcode {
 				<p>
 					<?php esc_html_e( 'You can assign the same score to multiple images.', 'photo-competition-manager' ); ?>
 				</p>
-					<?php if ( $is_gallery ) : ?>
-				<p><?php esc_html_e( 'Select an image to see it full screen and score it there. Move between images with the arrow keys, a swipe or the buttons.', 'photo-competition-manager' ); ?></p>
-				<?php endif; ?>
+					<?php $this->render_gallery_instructions( $competition ); ?>
 				<p><strong><?php esc_html_e( 'You must vote for all images to submit your votes.', 'photo-competition-manager' ); ?></strong></p>
 			</div>
 
 						<!-- Voting form -->
-						<form method="post" class="voting-form<?php echo $is_gallery ? ' voting-gallery' : ''; ?>">
+						<form method="post" class="voting-form<?php echo $this->is_gallery( $competition ) ? ' voting-gallery' : ''; ?>">
 							<?php wp_nonce_field( 'photo_competition_vote', 'photo_competition_vote_nonce' ); ?>
 							<input type="hidden" name="category" value="<?php echo esc_attr( $category_slug ); ?>" />
 
@@ -1026,47 +1064,7 @@ class Voting_Shortcode {
 								</p>
 							<?php endif; ?>
 
-							<div class="images-grid">
-								<?php foreach ( $images as $image ) : ?>
-									<?php
-									$urls      = $this->entries->public_urls( $competition, $image );
-									$image_url = $urls['full'];
-									$thumb_url = $urls['thumb'] ? $urls['thumb'] : $urls['full'];
-									?>
-									<div class="voting-image-item" data-image-id="<?php echo esc_attr( $image->id ); ?>">
-										<div class="image-wrapper">
-											<?php if ( '' !== $image_url ) : ?>
-												<?php
-												// translators: %d: image random number.
-												$alt = sprintf( __( 'Image %d', 'photo-competition-manager' ), $image->random_number );
-												?>
-												<?php if ( $link_to_full_image ) : ?>
-													<a href="<?php echo esc_url( $image_url ); ?>" target="_blank" rel="noopener noreferrer" class="image-link">
-														<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" />
-													</a>
-												<?php else : ?>
-													<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $alt ); ?>" loading="lazy" />
-												<?php endif; ?>
-											<?php else : ?>
-												<div class="image-unavailable"><?php esc_html_e( 'Image unavailable', 'photo-competition-manager' ); ?></div>
-											<?php endif; ?>
-											<div class="image-number">#<?php echo esc_html( $image->random_number ); ?></div>
-										</div>
-									<?php
-									$selected_score = (string) ( $category_votes[ $image->id ] ?? '' );
-									$field_name     = 'votes[' . $image->id . ']';
-									$control_id     = 'vote_' . $category_slug . '_' . $image->id;
-									$this->render_vote_selector_control(
-										$field_name,
-										$control_id,
-										$score_matrix,
-										$voting_ui_type,
-										$selected_score
-									);
-									?>
-							</div>
-						<?php endforeach; ?>
-					</div>
+							<?php $this->render_images_grid( $competition, $images, $category_votes, 'vote_' . $category_slug . '_', $settings ); ?>
 
 							<div class="voting-submit">
 								<button type="submit" name="photo_competition_vote" class="button button-primary button-large">

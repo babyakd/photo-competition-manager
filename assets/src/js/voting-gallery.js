@@ -10,8 +10,6 @@ import { countScores, getScore, setScore } from './ballot-scores';
 	// How far a finger moves across the image, in pixels, to count as a swipe.
 	const SWIPE_DISTANCE = 50;
 
-	let galleries = 0;
-
 	/**
 	 * Make an element.
 	 *
@@ -69,13 +67,14 @@ import { countScores, getScore, setScore } from './ballot-scores';
 	/**
 	 * Make a ballot's images open full screen. Each category has its own ballot, so its own full-screen view.
 	 *
-	 * @param {HTMLFormElement} form The voting form.
+	 * @param {HTMLFormElement} form   The voting form.
+	 * @param {number}          number Which of the page's galleries it is.
 	 */
-	function initGallery(form) {
+	function initGallery(form, number) {
 		const links = Array.from(form.querySelectorAll('.image-link'));
 
 		const dialog = make('dialog', 'voting-gallery-view');
-		const title = make('h3', 'voting-gallery-title');
+		const title = make('p', 'voting-gallery-title');
 		const stage = make('div', 'voting-gallery-stage');
 		const previous = makeButton('voting-gallery-previous', __('Previous image', 'photo-competition-manager'), '‹', () => move(-1));
 		const next = makeButton('voting-gallery-next', __('Next image', 'photo-competition-manager'), '›', () => move(1));
@@ -84,8 +83,7 @@ import { countScores, getScore, setScore } from './ballot-scores';
 		let current = 0;
 		let touch = null;
 
-		galleries++;
-		title.id = `voting-gallery-title-${galleries}`;
+		title.id = `voting-gallery-title-${number}`;
 		dialog.setAttribute('aria-labelledby', title.id);
 		dialog.tabIndex = -1;
 		// Moving to another image, or scoring one, is read out.
@@ -161,11 +159,6 @@ import { countScores, getScore, setScore } from './ballot-scores';
 
 		// Left and right move between images even in the picker, where they'd change the score. Up and down still do.
 		dialog.addEventListener('keydown', (e) => {
-			if (e.key === 'Escape') {
-				e.preventDefault();
-				dialog.close();
-				return;
-			}
 			const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
 			if (step && !e.altKey && !e.ctrlKey && !e.metaKey) {
 				e.preventDefault();
@@ -173,7 +166,7 @@ import { countScores, getScore, setScore } from './ballot-scores';
 			}
 		});
 
-		// Also fires when the browser closes the view itself, such as with Android's back button.
+		// Also fires when the browser closes the view itself, with Escape or Android's back button.
 		dialog.addEventListener('close', () => {
 			links[current].focus({ preventScroll: true });
 			links[current].scrollIntoView({ block: 'center' });

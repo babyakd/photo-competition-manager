@@ -6,9 +6,14 @@ Object.defineProperty( document, 'readyState', { configurable: true, get: () => 
 require( '../../assets/src/js/voting-validation' );
 require( '../../assets/src/js/voting-gallery' );
 
-// jsdom has no modal dialogs.
+// jsdom has no modal dialogs. A browser closes one on Escape, unless the page stops it.
 HTMLDialogElement.prototype.showModal = function () {
 	this.setAttribute( 'open', '' );
+	this.addEventListener( 'keydown', ( e ) => {
+		if ( e.key === 'Escape' && ! e.defaultPrevented && this.open ) {
+			this.close();
+		}
+	} );
 };
 HTMLDialogElement.prototype.close = function () {
 	this.removeAttribute( 'open' );
