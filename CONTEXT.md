@@ -19,7 +19,7 @@ A member who has left but whose record and history stay. They get no upload or v
 _Avoid_: Archived member, former member (that's a deleted one)
 
 **Deleting a member**:
-Deleting the member's record, whether an admin does it from the Members screen or for an erasure request. Their entries, with their images and originals, go. Votes matched to the member lose their name but still count, so the scores of every competition they voted in don't change. A password vote under a different or earlier name keeps the name typed (see Voter). A member can be deleted while voting is open; their entries leave that category's ballot, as a disqualified entry would.
+Deleting the member's record, whether an admin does it from the Members screen or for an erasure request. Their entries, with their images and originals, go, and so do their links, settings and every log entry about them. Votes matched to the member lose their name but still count, so the scores of every competition they voted in don't change. A password vote under a different or earlier name keeps the name typed (see Voter). A member can be deleted while voting is open; their entries leave that category's ballot, as a disqualified entry would.
 _Avoid_: Erasing (except for WordPress's own tool), removing a member
 
 **Member page**:
