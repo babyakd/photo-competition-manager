@@ -1,76 +1,136 @@
-/* Awards page: award slots above a grid of the shortlisted images. */
+/* Awards page: a summary of the awards above a grid of the shortlisted images. */
 
 .photo-comp-awards-groups .button {
 	margin: 0 4px 6px 0;
 }
 
-.photo-comp-awards-slots {
+.photo-comp-awards-panel {
 	position: sticky;
 	top: 32px;
 	z-index: 2;
-	display: grid;
-	grid-template-columns: repeat(5, 1fr);
-	gap: 10px;
-	margin-bottom: 18px;
+	margin-bottom: 14px;
 	padding: 8px 0;
 	background: #f0f0f1;
 }
 
-.photo-comp-awards-slot,
-.photo-comp-awards-image {
-	position: relative;
-	aspect-ratio: 3 / 2;
-	overflow: hidden;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: #fff;
-	color: #1d2327;
-	cursor: pointer;
+.photo-comp-awards-slots {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 8px;
+	margin: 0 0 6px;
 }
 
 .photo-comp-awards-slot {
-	min-width: 0;
-	padding: 0;
-	border: 2px dashed #8c8f94;
-	border-radius: 8px;
-	font: inherit;
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	box-sizing: border-box;
+	height: 64px;
+	margin: 0;
+	padding: 4px;
+	border: 1px dashed #8c8f94;
+	border-radius: 6px;
+	background: #fff;
+	color: #1d2327;
 }
 
-.photo-comp-awards-slot[data-filled="1"] {
+.photo-comp-awards-slot[data-holder] {
 	border-style: solid;
 }
 
-.photo-comp-awards-slot[aria-pressed="true"],
-.photo-comp-awards-slot:focus-visible {
-	outline: 3px solid #2271b1;
+.photo-comp-awards-slot-picture {
+	flex: 0 0 40%;
+	height: 100%;
+}
+
+.photo-comp-awards-slot:not([data-holder]) .photo-comp-awards-slot-picture {
+	display: none;
+}
+
+.photo-comp-awards-slot-text {
+	display: grid;
+	gap: 4px;
+	justify-items: start;
+	min-width: 0;
+	font-size: 12px;
+	line-height: 1.2;
+}
+
+.photo-comp-awards-remove {
+	position: absolute;
+	top: 2px;
+	right: 2px;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: #fff;
+	color: #50575e;
+	font-size: 18px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.photo-comp-awards-remove:hover {
+	background: #f0f0f1;
+	color: #b32d2e;
+}
+
+.photo-comp-awards-progress {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	font-weight: 600;
+}
+
+.photo-comp-awards-error {
+	margin: 6px 0 0;
+	padding: 6px 10px;
+	border-left: 4px solid #d63638;
+	background: #fff;
+	color: #1d2327;
+}
+
+.photo-comp-awards-error:empty {
+	display: none;
 }
 
 .photo-comp-awards-shortlist {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 	gap: 12px;
+	margin: 0;
 }
 
 .photo-comp-awards-image {
-	border: 3px solid transparent;
+	margin: 0;
 	border-radius: 6px;
+	overflow: hidden;
+	background: #fff;
+	/* Focused from the keyboard, it stops below the summary. */
+	scroll-margin-top: 170px;
 }
 
-.photo-comp-awards-image.has-award img {
-	opacity: 0.35;
+.photo-comp-awards-open {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	aspect-ratio: 3 / 2;
+	padding: 0;
+	border: 0;
+	background: #fff;
+	color: #1d2327;
+	font: inherit;
 }
 
-.photo-comp-awards-image:has(input:checked),
-.photo-comp-awards-image:has(input:focus-visible) {
-	border-color: #2271b1;
-}
-
-.photo-comp-awards-image input {
-	position: absolute;
-	top: 8px;
-	left: 8px;
-	z-index: 1;
+button.photo-comp-awards-open {
+	cursor: zoom-in;
+	scroll-margin-top: 170px;
 }
 
 .photo-comp-awards img {
@@ -93,22 +153,248 @@
 	font-size: 13px;
 }
 
-.photo-comp-awards fieldset[disabled] .photo-comp-awards-slot,
-.photo-comp-awards fieldset[disabled] .photo-comp-awards-image {
+/* The four award buttons, under each image and in the preview. */
+
+.photo-comp-awards-choices {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 4px;
+	padding: 4px;
+}
+
+.photo-comp-awards-choice {
+	min-height: 28px;
+	padding: 0 2px;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	background: #fff;
+	color: #1d2327;
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.photo-comp-awards-choice:hover:not(:disabled) {
+	background: #f0f0f1;
+}
+
+/* The heavy border and text say which is given without relying on the colour. */
+.photo-comp-awards-choice[aria-pressed="true"],
+.photo-comp-awards-choice.is-saving {
+	border: 2px solid #1d2327;
+	background: #a8d5ba;
+	font-weight: 700;
+}
+
+.photo-comp-awards-choice-gold[aria-pressed="true"],
+.photo-comp-awards-choice-gold.is-saving {
+	background: #f5c542;
+}
+
+.photo-comp-awards-choice-silver[aria-pressed="true"],
+.photo-comp-awards-choice-silver.is-saving {
+	background: #c9ced6;
+}
+
+.photo-comp-awards-choice-bronze[aria-pressed="true"],
+.photo-comp-awards-choice-bronze.is-saving {
+	background: #d99a5b;
+}
+
+.photo-comp-awards-choice.is-saving {
+	border-style: dashed;
+}
+
+.photo-comp-awards-choice:disabled {
+	color: #1d2327;
 	cursor: default;
 }
 
-.photo-comp-awards-slot .photo-comp-award {
-	position: absolute;
-	top: 6px;
-	left: 6px;
-	z-index: 1;
-	font-size: 12px;
+.photo-comp-awards-choice:disabled:not([aria-pressed="true"]) {
+	opacity: 0.45;
+}
+
+.photo-comp-awards-app button:not(.button):focus-visible {
+	outline: 3px solid #2271b1;
+	outline-offset: -3px;
+}
+
+/* The preview fills the window. */
+
+.photo-comp-awards-preview {
+	box-sizing: border-box;
+	width: 100vw;
+	max-width: none;
+	height: 100vh;
+	height: 100dvh;
+	max-height: none;
+	margin: 0;
+	padding: 8px;
+	border: 0;
+	background: #111;
+	color: #fff;
+}
+
+.photo-comp-awards-preview[open] {
+	display: grid;
+	grid-template-areas:
+		"title title close"
+		"stage stage stage"
+		"error error error"
+		"previous choices next";
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-rows: auto minmax(0, 1fr) auto auto;
+	gap: 8px;
+	align-items: center;
+}
+
+.photo-comp-awards-preview:focus {
+	outline: none;
+}
+
+html:has(.photo-comp-awards-preview[open]) {
+	overflow: hidden;
+}
+
+.photo-comp-awards-preview-title {
+	grid-area: title;
+	margin: 0;
+	font-size: 18px;
+}
+
+.photo-comp-awards-preview-stage {
+	grid-area: stage;
+	height: 100%;
+	min-height: 0;
+}
+
+.photo-comp-awards-preview .photo-comp-awards-error {
+	grid-area: error;
+	margin: 0;
+}
+
+.photo-comp-awards-preview .photo-comp-awards-choices {
+	grid-area: choices;
+	justify-self: center;
+	width: min(100%, 520px);
+	padding: 0;
+}
+
+.photo-comp-awards-preview .photo-comp-awards-choice {
+	min-height: 44px;
+	font-size: 15px;
+}
+
+.photo-comp-awards-preview .photo-comp-awards-choice[aria-pressed="true"],
+.photo-comp-awards-preview .photo-comp-awards-choice.is-saving {
+	border-color: #fff;
+}
+
+.photo-comp-awards-preview-close {
+	grid-area: close;
+}
+
+.photo-comp-awards-preview-previous {
+	grid-area: previous;
+}
+
+.photo-comp-awards-preview-next {
+	grid-area: next;
+}
+
+.photo-comp-awards-preview-close,
+.photo-comp-awards-preview-previous,
+.photo-comp-awards-preview-next {
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	border: 1px solid #666;
+	border-radius: 4px;
+	background: #222;
+	color: #fff;
+	font-size: 28px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.photo-comp-awards-preview [aria-disabled="true"] {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.photo-comp-awards-app .photo-comp-awards-preview button:focus-visible {
+	outline-color: #72aee6;
+	outline-offset: 2px;
+}
+
+/* Which Honourable Mention to replace. */
+
+.photo-comp-awards-chooser {
+	box-sizing: border-box;
+	width: min(520px, 94vw);
+	border: 0;
+	border-radius: 8px;
+}
+
+.photo-comp-awards-chooser::backdrop {
+	background: rgba(0, 0, 0, 0.6);
+}
+
+.photo-comp-awards-chooser-images {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	margin-bottom: 12px;
+}
+
+.photo-comp-awards-chooser-images .button {
+	height: auto;
+	padding: 6px;
+}
+
+.photo-comp-awards-chooser-images img {
+	height: 140px;
 }
 
 @media screen and (max-width: 782px) {
-	.photo-comp-awards-slots {
+	.photo-comp-awards-panel {
 		top: 46px;
+	}
+
+	.photo-comp-awards-slots {
 		gap: 4px;
+	}
+
+	/* The picture, with its award below. Touch targets stay big enough. */
+	.photo-comp-awards-slot {
+		flex-direction: column;
+		gap: 2px;
+		height: 84px;
+		font-size: 11px;
+	}
+
+	.photo-comp-awards-slot-picture {
+		flex: 1 1 0;
+		width: 100%;
+		min-height: 0;
+	}
+
+	.photo-comp-awards-slot-number {
+		display: none;
+	}
+
+	.photo-comp-awards-slot .photo-comp-award {
+		padding: 1px 4px;
+	}
+
+	.photo-comp-awards-choice {
+		min-height: 40px;
+	}
+}
+
+/* On WordPress's small screens the admin bar scrolls away. */
+@media screen and (max-width: 600px) {
+	.photo-comp-awards-panel {
+		top: 0;
 	}
 }

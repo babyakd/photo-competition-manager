@@ -177,7 +177,7 @@ class Results_Shortcode_Test extends WP_UnitTestCase {
 		}
 		// The judges don't have to follow the scores.
 		foreach ( array( 'gold' => 7, 'silver' => 9, 'bronze' => 8, 'honourable_1' => 5, 'honourable_2' => 6 ) as $award => $score ) {
-			$this->assertTrue( ( new Awards() )->give( $id, 'colour', 'beginner', $award, $entries[ $score ] ) );
+			$this->assertTrue( ( new Awards() )->give( $id, 'colour', 'beginner', Awards::choice( $award ), $entries[ $score ] ) );
 		}
 		Workflow_Fixtures::publish_results( $id );
 

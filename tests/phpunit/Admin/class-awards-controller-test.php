@@ -16,6 +16,7 @@ use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Votes_Repository;
 use PhotoCompetitionManager\Service\Awards;
+use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Service\Results_Ranking;
 use PhotoCompetitionManager\Tests\Entry_Files;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
@@ -28,6 +29,13 @@ use PhotoCompetitionManager\Tests\Workflow_Fixtures;
 class Awards_Controller_Test extends Admin_Controller_Test_Case {
 
 	use Entry_Files;
+
+	/**
+	 * XPaths of the shortlisted images, the award slots, and the buttons that change awards.
+	 */
+	private const CARD       = '//li[@data-entry]';
+	private const SLOT       = '//li[@data-slot]';
+	private const CAN_CHANGE = '//button[@data-award or @data-remove or @data-undo][not(@disabled)]';
 
 	/**
 	 * A competition that gives awards.
@@ -66,96 +74,123 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 
 		$html = $this->render_page();
 
-		$this->assertSame( 2, $this->count_matching( $html, '//input[@name="entry_id"]' ) );
-		$this->assertSame( 1, $this->count_matching( $html, '(//input[@name="entry_id"])[1][@value="' . $this->entries[0] . '"]' ) );
-		$this->assertSame( 5, $this->count_matching( $html, '//button[@name="award"]' ) );
+		$this->assertSame( 2, $this->count_matching( $html, self::CARD ) );
+		$this->assertSame( 1, $this->count_matching( $html, '(' . self::CARD . ')[1][@data-entry="' . $this->entries[0] . '"]' ) );
+		$this->assertSame( 4, $this->count_matching( $html, $this->card( $this->entries[0] ) . '//button[@data-award]' ) );
+		$this->assertSame( 5, $this->count_matching( $html, self::SLOT ) );
 		$this->assertSame( 1, $this->count_matching( $html, '//a[contains(., "Colour: Beginner (0/2)")]' ) );
 		$this->assertSame( 1, $this->count_matching( $html, '//a[contains(., "Colour: Advanced (0/1)")]' ) );
 		$this->assertDoesNotMatchRegularExpression( '/Ann Winner|Bob Second|entry-\d+/', $html, 'The judges mustn\'t learn whose an image is.' );
 	}
 
-	public function test_an_award_posted_from_the_page_is_given_and_shown(): void {
-		$location = $this->post_award( 'gold', $this->entries[1] );
+	public function test_an_award_given_from_the_page_is_saved_and_shown(): void {
+		$state = $this->change( 'give', $this->entries[1], array( 'award' => 'gold' ) )['data'];
 
-		$this->assertStringContainsString( 'grade=beginner', $location );
+		$this->assertSame( array( $this->entries[1] => 'gold' ), $state['awards'] );
+		$this->assertSame( 'Colour: Beginner (1/2)', $state['progress'] );
+		$this->assertSame( 1, $this->count_matching( $state['summary'], $this->slot( 'gold', $this->entries[1] ) ) );
+
 		$html = $this->render_page();
 		$this->assertSame( 1, $this->count_matching( $html, '//a[contains(., "Colour: Beginner (1/2)")]' ) );
-		$this->assertSame( 1, $this->count_matching( $html, '//button[@value="gold"][@data-filled="1"]' ) );
+		$this->assertSame( 1, $this->count_matching( $html, $this->slot( 'gold', $this->entries[1] ) ) );
+		$this->assertSame( 1, $this->count_matching( $html, $this->card( $this->entries[1] ) . '//button[@data-award="gold"][@aria-pressed="true"]' ) );
+		$this->assertSame( 1, $this->count_matching( $html, self::CARD . '//button[@aria-pressed="true"]' ) );
 	}
 
-	public function test_posting_a_filled_award_with_no_image_empties_it(): void {
-		$this->post_award( 'gold', $this->entries[1] );
+	public function test_an_honourable_mention_is_the_same_choice_whichever_of_the_two_it_is(): void {
+		$this->change( 'give', $this->entries[0], array( 'award' => 'honourable' ) );
+		$state = $this->change( 'give', $this->entries[1], array( 'award' => 'honourable' ) )['data'];
 
-		$this->post_award( 'gold', null );
+		$this->assertSame( array_fill_keys( $this->entries, 'honourable' ), $state['awards'] );
+	}
 
-		$this->assertSame( 0, $this->count_matching( $this->render_page(), '//button[@data-filled="1"]' ) );
+	public function test_an_award_is_removed_and_the_removal_undone_from_the_page(): void {
+		$this->assertSame( 0, $this->count_matching( $this->render_page(), '//button[@data-undo][not(@disabled)]' ) );
+		$this->change( 'give', $this->entries[1], array( 'award' => 'gold' ) );
+
+		$removed = $this->change( 'remove', $this->entries[1] )['data'];
+		$this->assertSame( array(), $removed['awards'] );
+		$this->assertSame( 1, $this->count_matching( $removed['summary'], '//button[@data-undo][not(@disabled)]' ) );
+
+		$undone = $this->change( 'undo' )['data'];
+		$this->assertSame( array( $this->entries[1] => 'gold' ), $undone['awards'] );
+		$this->assertSame( 0, $this->count_matching( $undone['summary'], '//button[@data-undo][not(@disabled)]' ) );
+	}
+
+	public function test_a_refused_change_says_why_and_returns_the_awards_as_they_are(): void {
+		$this->change( 'give', $this->entries[0], array( 'award' => 'gold' ) );
+
+		$refused = $this->change( 'give', $this->advanced_entry, array( 'award' => 'gold' ) );
+
+		$this->assertFalse( $refused['success'] );
+		$this->assertNotEmpty( $refused['data']['message'] );
+		$this->assertSame( array( $this->entries[0] => 'gold' ), $refused['data']['awards'] );
 	}
 
 	/**
 	 * Scores can change after awards are given, as when a category is voted on again.
 	 */
-	public function test_an_awarded_image_that_has_left_the_shortlist_keeps_its_slot_until_emptied(): void {
-		$this->post_award( 'gold', $this->entries[1] );
+	public function test_an_awarded_image_that_has_left_the_shortlist_keeps_its_slot_until_removed(): void {
+		$this->change( 'give', $this->entries[1], array( 'award' => 'gold' ) );
 		for ( $n = 1; $n <= 4; $n++ ) {
 			Entry_Fixtures::insert_scored_entry( $this->competition_id, 'colour', 'Late Scorer ' . $n, 'beginner', array( 9 ) );
 		}
 
 		$html = $this->render_page();
-		$this->assertSame( 0, $this->count_matching( $html, '//input[@name="entry_id"][@value="' . $this->entries[1] . '"]' ), 'It is off the shortlist.' );
-		$this->assertSame( 1, $this->count_matching( $html, '//button[@value="gold"][@data-filled="1"][contains(., "6")]' ) );
+		$this->assertSame( 0, $this->count_matching( $html, $this->card( $this->entries[1] ) ), 'It is off the shortlist.' );
+		$this->assertSame( 1, $this->count_matching( $html, $this->slot( 'gold', $this->entries[1] ) . '//button[@data-remove]' ) );
 
-		$this->post_award( 'gold', null );
-		$this->assertSame( 0, $this->count_matching( $this->render_page(), '//button[@data-filled="1"]' ) );
+		$this->change( 'remove', $this->entries[1] );
+		$this->assertSame( 0, $this->count_matching( $this->render_page(), self::SLOT . '[@data-holder]' ) );
 	}
 
 	public function test_an_award_without_a_valid_nonce_isnt_given(): void {
-		$this->set_post( $this->award_fields( 'gold', $this->entries[0] ) );
-
 		try {
-			( new Awards_Controller( new Competitions_Repository() ) )->handle_actions();
+			$this->change( 'give', $this->entries[0], array( 'award' => 'gold' ), 'another-action' );
 			$this->fail( 'It was accepted.' );
-		} catch ( \WPDieException $e ) {
-			$this->assertSame( 0, $this->count_matching( $this->render_page(), '//button[@data-filled="1"]' ) );
+		} catch ( \TypeError $e ) { // The response isn't JSON, so the harness can't decode it.
+			unset( $e );
 		}
+
+		$this->assertSame( array(), $this->awards_given() );
 	}
 
 	public function test_someone_who_cant_manage_competitions_cant_give_awards(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
-		$this->set_post( $this->award_fields( 'gold', $this->entries[0] ) );
-		$this->set_post_nonce( 'photo_comp_awards_' . $this->competition_id, 'photo_comp_awards_nonce' );
 
-		( new Awards_Controller( new Competitions_Repository() ) )->handle_actions();
+		$refused = $this->change( 'give', $this->entries[0], array( 'award' => 'gold' ) );
 
-		wp_set_current_user( $this->admin_id );
-		$this->assertSame( 0, $this->count_matching( $this->render_page(), '//button[@data-filled="1"]' ) );
+		$this->assertFalse( $refused['success'] );
+		$this->assertArrayNotHasKey( 'awards', $refused['data'] );
+		$this->assertSame( array(), $this->awards_given() );
 	}
 
 	public function test_once_results_are_published_the_page_is_read_only(): void {
-		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'gold', $this->entries[0] );
-		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'silver', $this->entries[1] );
-		( new Awards() )->give( $this->competition_id, 'colour', 'advanced', 'gold', $this->advanced_entry );
+		$this->give_every_award();
 		Workflow_Fixtures::publish_results( $this->competition_id );
 
 		$html = $this->render_page();
 
-		$this->assertSame( 2, $this->count_matching( $html, '//button[@data-filled="1"]' ) );
-		$this->assertSame( 0, $this->count_matching( $html, '//button[@name="award"][not(ancestor::fieldset[@disabled])]' ) );
+		$this->assertSame( 2, $this->count_matching( $html, self::SLOT . '[@data-holder]' ) );
+		$this->assertSame( 0, $this->count_matching( $html, self::CAN_CHANGE ) );
 		$this->assertStringContainsString( 'Results have been published', $html );
+
+		$refused = $this->change( 'remove', $this->entries[0] );
+		$this->assertFalse( $refused['success'] );
+		$this->assertTrue( $refused['data']['locked'] );
 	}
 
 	public function test_a_grade_corrected_after_publishing_can_have_its_awards_fixed_on_the_page(): void {
-		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'gold', $this->entries[0] );
-		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'silver', $this->entries[1] );
-		( new Awards() )->give( $this->competition_id, 'colour', 'advanced', 'gold', $this->advanced_entry );
+		$this->give_every_award();
 		Workflow_Fixtures::publish_results( $this->competition_id );
 		( new Competitions_Repository() )->update( $this->competition_id, array( 'close_date' => '2020-02-01 00:00:00' ) );
 		$winner = (int) ( new Images_Repository() )->find( $this->entries[0] )->member_id;
 		( new Results_Ranking( new Images_Repository(), new Votes_Repository(), new Members_Repository() ) )->correct_grades( ( new Competitions_Repository() )->find( $this->competition_id ), array( $winner => 'advanced' ) );
 
-		$this->assertSame( 5, $this->count_matching( $this->render_page(), '//button[@name="award"][not(ancestor::fieldset[@disabled])]' ) );
+		$this->assertGreaterThan( 0, $this->count_matching( $this->render_page(), self::CAN_CHANGE ) );
 
-		$this->post_award( 'gold', $this->entries[1] );
-		$this->assertSame( 1, $this->count_matching( $this->render_page(), '//button[@value="gold"][@data-filled="1"][contains(., "6")]' ) );
+		$state = $this->change( 'give', $this->entries[1], array( 'award' => 'gold' ) )['data'];
+		$this->assertSame( array( $this->entries[1] => 'gold' ), $state['awards'] );
 	}
 
 	public function test_the_page_offers_only_competitions_that_give_awards(): void {
@@ -231,35 +266,67 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 	}
 
 	/**
-	 * The fields the page posts for a Beginner award.
-	 *
-	 * @param string   $award    Award clicked.
-	 * @param int|null $entry_id Image selected, if any.
-	 * @return array<string, mixed>
+	 * Give every award the competition needs before its results can be published.
 	 */
-	private function award_fields( string $award, ?int $entry_id ): array {
-		return array(
-			'photo_competition_action' => 'give_award',
-			'competition_id'           => $this->competition_id,
-			'category'                 => 'colour',
-			'grade'                    => 'beginner',
-			'award'                    => $award,
-		) + ( $entry_id ? array( 'entry_id' => $entry_id ) : array() );
+	private function give_every_award(): void {
+		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'gold', $this->entries[0] );
+		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'silver', $this->entries[1] );
+		( new Awards() )->give( $this->competition_id, 'colour', 'advanced', 'gold', $this->advanced_entry );
 	}
 
 	/**
-	 * Post a Beginner award from the page.
+	 * Every award stored for the competition.
 	 *
-	 * @param string   $award    Award clicked.
-	 * @param int|null $entry_id Image selected, if any.
-	 * @return string Redirect location.
+	 * @return array<int, string>
 	 */
-	private function post_award( string $award, ?int $entry_id ): string {
-		$this->reset_request();
-		$this->set_post( $this->award_fields( $award, $entry_id ) );
-		$this->set_post_nonce( 'photo_comp_awards_' . $this->competition_id, 'photo_comp_awards_nonce' );
+	private function awards_given(): array {
+		return ( new Competition_Workflow() )->awards( ( new Competitions_Repository() )->find( $this->competition_id ) );
+	}
 
-		return $this->capture_redirect( array( new Awards_Controller( new Competitions_Repository() ), 'handle_actions' ) );
+	/**
+	 * Change the Beginner awards as the page's script does.
+	 *
+	 * @param string                $change   'give', 'remove' or 'undo'.
+	 * @param int                   $entry_id Entry ID, if it's about one.
+	 * @param array<string, string> $fields   Any other fields.
+	 * @param string|null           $nonce    Nonce action, or null for the right one.
+	 * @return array<string, mixed> Decoded response.
+	 */
+	private function change( string $change, int $entry_id = 0, array $fields = array(), ?string $nonce = null ): array {
+		$this->reset_request();
+		$this->set_post(
+			$fields + array(
+				'change'         => $change,
+				'competition_id' => (string) $this->competition_id,
+				'category'       => 'colour',
+				'grade'          => 'beginner',
+				'entry_id'       => (string) $entry_id,
+			)
+		);
+		$this->set_post_nonce( $nonce ?? 'photo_comp_awards_' . $this->competition_id, 'nonce' );
+
+		return $this->capture_json( array( new Awards_Controller( new Competitions_Repository() ), 'handle_change' ) );
+	}
+
+	/**
+	 * XPath of an image on the shortlist.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return string
+	 */
+	private function card( int $entry_id ): string {
+		return self::CARD . '[@data-entry="' . $entry_id . '"]';
+	}
+
+	/**
+	 * XPath of an award in the summary, held by an image.
+	 *
+	 * @param string $award    Award.
+	 * @param int    $entry_id Entry ID.
+	 * @return string
+	 */
+	private function slot( string $award, int $entry_id ): string {
+		return self::SLOT . '[@data-slot="' . $award . '"][@data-holder="' . $entry_id . '"]';
 	}
 
 	/**

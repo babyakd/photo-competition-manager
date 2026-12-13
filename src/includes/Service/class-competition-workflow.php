@@ -754,6 +754,7 @@ class Competition_Workflow {
 			function ( array $state ) use ( $grades ) {
 				$state['results_published'] = true;
 				$state['awards_grades']     = $grades ?? $state['awards_grades'];
+				$state['awards_undo']       = null;
 				return $state;
 			}
 		);
@@ -837,22 +838,45 @@ class Competition_Workflow {
 	}
 
 	/**
-	 * Change entries' awards. Awards::give() works out the changes, so that
-	 * each award in a category and grade goes to one entry.
+	 * What the last change to the awards replaced, for Awards::undo(). Lost
+	 * when results are published or the votes are cleared.
 	 *
 	 * @since 0.7.0
 	 *
-	 * @param int                     $competition_id Competition ID.
-	 * @param array<int, string|null> $changes        Entry ID => one of Awards::AWARDS, or null for none.
-	 * @param bool                    $regraded       Whether an image has moved into or out of their grade since the awards were locked.
-	 * @return true|WP_Error See can_change_awards().
+	 * @param object $competition Competition row.
+	 * @return array{category: string, grade: string, awards: array<int, string|null>}|null
 	 */
-	public function change_awards( int $competition_id, array $changes, bool $regraded = false ) {
+	public function awards_undo( object $competition ): ?array {
+		return $this->state( $competition )['awards_undo'];
+	}
+
+	/**
+	 * Change entries' awards. Awards works out the changes, so that each award
+	 * in a category and grade goes to one entry. They're saved together.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param int                       $competition_id Competition ID.
+	 * @param array<int, string|null>   $changes        Entry ID => one of Awards::AWARDS, or null for none.
+	 * @param array<int, string>        $before         The awards() the changes were worked out from. If another request has
+	 *                                                  changed them since, two entries could end up with one award.
+	 * @param bool                      $regraded       Whether an image has moved into or out of their grade since the awards were locked.
+	 * @param array<string, mixed>|null $undo           What awards_undo() should return from now on.
+	 * @return true|WP_Error 'awards_changed', or see can_change_awards().
+	 */
+	public function change_awards( int $competition_id, array $changes, array $before, bool $regraded = false, ?array $undo = null ) {
 		return $this->transition(
 			$competition_id,
-			fn( $competition ) => $this->can_change_awards( $competition, $regraded ),
-			function ( array $state ) use ( $changes ) {
-				$state['awards'] = array_filter( array_replace( $state['awards'], $changes ) );
+			function ( $competition ) use ( $before, $regraded ) {
+				$allowed = $this->can_change_awards( $competition, $regraded );
+
+				return true === $allowed && $this->awards( $competition ) !== $before
+					? new WP_Error( 'awards_changed', __( 'The awards were changed in another window. Check them and try again.', 'photo-competition-manager' ) )
+					: $allowed;
+			},
+			function ( array $state ) use ( $changes, $undo ) {
+				$state['awards']      = array_filter( array_replace( $state['awards'], $changes ) );
+				$state['awards_undo'] = $undo;
 				return $state;
 			}
 		);
@@ -1583,7 +1607,8 @@ class Competition_Workflow {
 	 */
 	private function without_awards( array $state, ?array $entry_ids = null ): array {
 		if ( ! $state['awards_locked'] ) {
-			$state['awards'] = null === $entry_ids ? array() : array_diff_key( $state['awards'], array_flip( $entry_ids ) );
+			$state['awards']      = null === $entry_ids ? array() : array_diff_key( $state['awards'], array_flip( $entry_ids ) );
+			$state['awards_undo'] = null;
 		}
 
 		return $state;
@@ -1676,7 +1701,7 @@ class Competition_Workflow {
 	 * Read the stored workflow, filling in a new competition's empty state.
 	 *
 	 * @param object $competition Competition row.
-	 * @return array{uploads_closed: bool, results_published: bool, stages: array<string, string>, links_sent: array<string, string>, upload_links_sent_on_open: string|null, announced: array{at: string, job_id: string, count: int, earlier: array<int, array{at: string, count: int}>}|null, finalised: bool, run: array<string, array<int, int>>, left_out: int[], awards: array<int, string>, awards_locked: bool, awards_grades: array<int, string>}
+	 * @return array{uploads_closed: bool, results_published: bool, stages: array<string, string>, links_sent: array<string, string>, upload_links_sent_on_open: string|null, announced: array{at: string, job_id: string, count: int, earlier: array<int, array{at: string, count: int}>}|null, finalised: bool, run: array<string, array<int, int>>, left_out: int[], awards: array<int, string>, awards_locked: bool, awards_grades: array<int, string>, awards_undo: array{category: string, grade: string, awards: array<int, string|null>}|null}
 	 */
 	private function state( object $competition ): array {
 		$stored = json_decode( (string) ( $competition->workflow ?? '' ), true );
@@ -1720,6 +1745,7 @@ class Competition_Workflow {
 			// Published results lock the awards for good: hiding them saves this as true.
 			'awards_locked'             => ! empty( $stored['awards_locked'] ) || ! empty( $stored['results_published'] ),
 			'awards_grades'             => is_array( $stored['awards_grades'] ?? null ) ? $stored['awards_grades'] : array(),
+			'awards_undo'               => is_array( $stored['awards_undo'] ?? null ) ? $stored['awards_undo'] : null,
 		);
 	}
 }

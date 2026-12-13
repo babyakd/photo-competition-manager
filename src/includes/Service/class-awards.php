@@ -31,6 +31,16 @@ class Awards {
 	const AWARDS = array( 'gold', 'silver', 'bronze', 'honourable_1', 'honourable_2' );
 
 	/**
+	 * What the judges choose from. The two Honourable Mentions are one choice:
+	 * which of them an image holds means nothing.
+	 */
+	const CHOICES = array( 'gold', 'silver', 'bronze', self::HONOURABLE );
+
+	private const HONOURABLE = 'honourable';
+
+	private const HONOURABLES = array( 'honourable_1', 'honourable_2' );
+
+	/**
 	 * Results ranking.
 	 *
 	 * @var Results_Ranking
@@ -88,6 +98,18 @@ class Awards {
 	}
 
 	/**
+	 * The choice an award is given with.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param string $award One of AWARDS, or '' for none.
+	 * @return string One of CHOICES, or ''.
+	 */
+	public static function choice( string $award ): string {
+		return in_array( $award, self::HONOURABLES, true ) ? self::HONOURABLE : $award;
+	}
+
+	/**
 	 * Each category's grades with images to give awards to, in the order
 	 * results show them. Ungraded entries are left out, as they are from
 	 * every result members see, and so are recorded entries since deleted.
@@ -96,7 +118,7 @@ class Awards {
 	 *
 	 * @param object $competition   Competition row.
 	 * @param string $only_category Slug of the only category wanted, or '' for them all.
-	 * @return array<int, array{category: string, grade: string, label: string, shortlist: array<int, array<string, mixed>>, awards: array<string, array<string, mixed>|null>, holders: array<string, int[]>, given: int, needed: int, regraded: bool}>
+	 * @return array<int, array{category: string, grade: string, label: string, shortlist: array<int, array<string, mixed>>, awards: array<string, array<string, mixed>|null>, holders: array<string, int[]>, entry_ids: int[], given: int, needed: int, regraded: bool}>
 	 *         The shortlist, and each award's holder or null, are entries as Results_Ranking::rank_category() gives them,
 	 *         each with the `award` it holds, or ''. Correcting a member's grade can bring in an award the grade has
 	 *         already given: `holders` has every entry ID with each award, and one that two entries hold counts as not given.
@@ -148,6 +170,7 @@ class Awards {
 					'shortlist' => self::shortlist( $entries ),
 					'awards'    => $awards,
 					'holders'   => $holders,
+					'entry_ids' => array_map( static fn( array $entry ): int => (int) $entry['image']->id, $entries ),
 					'given'     => count( array_filter( $awards ) ),
 					'needed'    => min( count( self::AWARDS ), count( $entries ) ),
 					'regraded'  => isset( $regraded[ $grade['slug'] ] ),
@@ -230,40 +253,172 @@ class Awards {
 	}
 
 	/**
-	 * Give one of a category and grade's awards to an image on its shortlist,
-	 * or empty it. An image holds one award at most, so one it already has
-	 * moves, and whichever image had this award loses it.
+	 * Give an image on a category and grade's shortlist an award. An image
+	 * holds one at most, so it loses any it has. Whichever image had this one
+	 * takes that in exchange, or is left without. An image that has dropped
+	 * off the shortlist can't be given an award, so it never takes one in
+	 * exchange.
 	 *
 	 * @since 0.7.0
 	 *
 	 * @param int    $competition_id Competition ID.
 	 * @param string $category       Category slug.
 	 * @param string $grade          Grade slug.
-	 * @param string $award          One of AWARDS.
-	 * @param int    $entry_id       Entry ID, or 0 to empty the award.
-	 * @return true|WP_Error 'competition_not_found', 'unknown_award', 'not_shortlisted', 'no_awards' or 'awards_locked'.
+	 * @param string $choice         One of CHOICES.
+	 * @param int    $entry_id       Entry ID.
+	 * @param int    $replaced_id    The entry whose Honourable Mention it takes when both are given.
+	 * @return true|WP_Error 'competition_not_found', 'unknown_award', 'not_shortlisted', 'choose_honourable', 'no_awards', 'awards_locked' or 'awards_changed'.
 	 */
-	public function give( int $competition_id, string $category, string $grade, string $award, int $entry_id ) {
+	public function give( int $competition_id, string $category, string $grade, string $choice, int $entry_id, int $replaced_id = 0 ) {
+		return $this->change(
+			$competition_id,
+			$category,
+			$grade,
+			static function ( array $group ) use ( $choice, $entry_id, $replaced_id ) {
+				if ( ! in_array( $choice, self::CHOICES, true ) ) {
+					return self::unknown_award();
+				}
+
+				$shortlisted = array_map( static fn( array $entry ): int => (int) $entry['image']->id, $group['shortlist'] );
+				if ( ! in_array( $entry_id, $shortlisted, true ) ) {
+					return new WP_Error( 'not_shortlisted', __( 'That image isn\'t on the shortlist any more. Reload the Awards page.', 'photo-competition-manager' ) );
+				}
+
+				$held    = array_map( static fn( array $entry ): int => (int) $entry['image']->id, array_filter( $group['awards'] ) );
+				$current = (string) array_search( $entry_id, $held, true );
+				if ( self::choice( $current ) === $choice ) {
+					return array();
+				}
+
+				$award = $choice;
+				if ( self::HONOURABLE === $choice ) {
+					$given = array_intersect_key( $held, array_flip( self::HONOURABLES ) );
+					$free  = array_values( array_diff( self::HONOURABLES, array_keys( $given ) ) );
+					$award = $free[0] ?? (string) array_search( $replaced_id, $given, true );
+					if ( '' === $award ) {
+						return new WP_Error( 'choose_honourable', __( 'Both Honourable Mentions are given. Choose which one to replace.', 'photo-competition-manager' ) );
+					}
+				}
+
+				$changes = array_fill_keys( $group['holders'][ $award ], null );
+				if ( '' !== $current && isset( $held[ $award ] ) && in_array( $held[ $award ], $shortlisted, true ) ) {
+					$changes[ $held[ $award ] ] = $current;
+				}
+				$changes[ $entry_id ] = $award;
+
+				return $changes;
+			}
+		);
+	}
+
+	/**
+	 * Take an image's award away, on the shortlist or not.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param int    $competition_id Competition ID.
+	 * @param string $category       Category slug.
+	 * @param string $grade          Grade slug.
+	 * @param int    $entry_id       Entry ID.
+	 * @return true|WP_Error 'competition_not_found', 'unknown_award', 'no_awards', 'awards_locked' or 'awards_changed'.
+	 */
+	public function remove( int $competition_id, string $category, string $grade, int $entry_id ) {
+		return $this->change(
+			$competition_id,
+			$category,
+			$grade,
+			static fn( array $group ): array => in_array( $entry_id, array_merge( ...array_values( $group['holders'] ) ), true ) ? array( $entry_id => null ) : array()
+		);
+	}
+
+	/**
+	 * Undo the last change to the competition's awards, if it was made in this
+	 * category and grade, putting back every award it touched.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param int    $competition_id Competition ID.
+	 * @param string $category       Category slug.
+	 * @param string $grade          Grade slug.
+	 * @return true|WP_Error 'competition_not_found', 'unknown_award', 'nothing_to_undo', 'no_awards', 'awards_locked' or 'awards_changed'.
+	 */
+	public function undo( int $competition_id, string $category, string $grade ) {
+		return $this->change(
+			$competition_id,
+			$category,
+			$grade,
+			fn( array $group, object $competition ) => $this->undoable( $competition, $group ) ?? new WP_Error( 'nothing_to_undo', __( 'There\'s nothing to undo here.', 'photo-competition-manager' ) ),
+			false
+		);
+	}
+
+	/**
+	 * What undo() would put back in a category and grade.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object               $competition Competition row.
+	 * @param array<string, mixed> $group       One of groups().
+	 * @return array<int, string|null>|null Entry ID => the award it gets back, or null for none. Null when there's nothing to undo.
+	 */
+	public function undoable( object $competition, array $group ): ?array {
+		$undo = $this->workflow->awards_undo( $competition );
+
+		// An image that has left the grade since would take an award with it.
+		return $undo && $undo['category'] === $group['category'] && $undo['grade'] === $group['grade'] && ! array_diff( array_keys( $undo['awards'] ), $group['entry_ids'] )
+			? $undo['awards']
+			: null;
+	}
+
+	/**
+	 * Make one change to a category and grade's awards, all of it or none.
+	 *
+	 * @param int      $competition_id Competition ID.
+	 * @param string   $category       Category slug.
+	 * @param string   $grade          Grade slug.
+	 * @param callable $work_out       Given the group and the competition, returns entry ID => its new award, or null for
+	 *                                 none. Empty when there's nothing to change, or a WP_Error to refuse.
+	 * @param bool     $can_undo       Whether the change can be undone.
+	 * @return true|WP_Error
+	 */
+	private function change( int $competition_id, string $category, string $grade, callable $work_out, bool $can_undo = true ) {
 		$competition = ( new Competitions_Repository() )->find( $competition_id );
 		if ( ! $competition ) {
 			return new WP_Error( 'competition_not_found', __( 'Competition not found.', 'photo-competition-manager' ) );
 		}
 
 		$group = self::find_group( $this->groups( $competition, $category ), $category, $grade );
-		if ( ! $group || ! in_array( $award, self::AWARDS, true ) ) {
-			return new WP_Error( 'unknown_award', __( 'There\'s no such award to give. Reload the Awards page.', 'photo-competition-manager' ) );
+		if ( ! $group ) {
+			return self::unknown_award();
 		}
 
-		$changes = array_fill_keys( $group['holders'][ $award ], null );
-		if ( $entry_id ) {
-			$shortlisted = array_map( static fn( array $entry ): int => (int) $entry['image']->id, $group['shortlist'] );
-			if ( ! in_array( $entry_id, $shortlisted, true ) ) {
-				return new WP_Error( 'not_shortlisted', __( 'That image isn\'t on the shortlist any more. Reload the Awards page.', 'photo-competition-manager' ) );
-			}
-			$changes[ $entry_id ] = $award;
+		$allowed = $this->workflow->can_change_awards( $competition, $group['regraded'] );
+		if ( true !== $allowed ) {
+			return $allowed;
 		}
 
-		return $this->workflow->change_awards( $competition_id, $changes, $group['regraded'] );
+		$changes = $work_out( $group, $competition );
+		if ( is_wp_error( $changes ) || ! $changes ) {
+			return is_wp_error( $changes ) ? $changes : true;
+		}
+
+		$before = $this->workflow->awards( $competition );
+		$undo   = array(
+			'category' => $category,
+			'grade'    => $grade,
+			'awards'   => array_replace( array_fill_keys( array_keys( $changes ), null ), array_intersect_key( $before, $changes ) ),
+		);
+
+		return $this->workflow->change_awards( $competition_id, $changes, $before, $group['regraded'], $can_undo ? $undo : null );
+	}
+
+	/**
+	 * The refusal of an award, category or grade that doesn't exist.
+	 *
+	 * @return WP_Error
+	 */
+	private static function unknown_award(): WP_Error {
+		return new WP_Error( 'unknown_award', __( 'There\'s no such award to give. Reload the Awards page.', 'photo-competition-manager' ) );
 	}
 
 	/**

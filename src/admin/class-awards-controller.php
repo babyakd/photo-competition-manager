@@ -15,6 +15,7 @@ use PhotoCompetitionManager\Service\Awards;
 use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Service\Entries;
 use PhotoCompetitionManager\Service\Results_Ranking;
+use WP_Error;
 
 /**
  * The Awards page, where the organiser enters the awards the judges decide
@@ -31,7 +32,7 @@ class Awards_Controller {
 	 */
 	const PAGE = 'photo-competition-manager-awards';
 
-	private const GROUP = 'photo_competition_awards';
+	private const AJAX_ACTION = 'photo_comp_change_awards';
 
 	/**
 	 * Competitions repository.
@@ -53,6 +54,13 @@ class Awards_Controller {
 	 * @var Awards
 	 */
 	private $awards;
+
+	/**
+	 * Entries, once an image is needed.
+	 *
+	 * @var Entries|null
+	 */
+	private $entries;
 
 	/**
 	 * What competitions() found: the menu asks on every admin page, then the
@@ -80,7 +88,7 @@ class Awards_Controller {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'admin_init', array( $this, 'handle_actions' ) );
+		add_action( 'wp_ajax_' . self::AJAX_ACTION, array( $this, 'handle_change' ) );
 	}
 
 	/**
@@ -96,31 +104,46 @@ class Awards_Controller {
 	}
 
 	/**
-	 * Give the award clicked to the image selected, or empty it when no image is.
+	 * AJAX handler that gives, removes or undoes an award, and returns the
+	 * category and grade's awards as they are now, whether or not it did.
 	 *
 	 * @return void
 	 */
-	public function handle_actions(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Routing only; the nonce is checked below.
-		if ( ! current_user_can( 'manage_photo_competitions' ) || 'give_award' !== $this->get_post_string( 'photo_competition_action' ) ) {
-			return;
-		}
-
+	public function handle_change(): void {
 		$competition_id = absint( $this->get_post_string( 'competition_id' ) );
-		check_admin_referer( 'photo_comp_awards_' . $competition_id, 'photo_comp_awards_nonce' );
+		check_ajax_referer( 'photo_comp_awards_' . $competition_id, 'nonce' );
+
+		if ( ! current_user_can( 'manage_photo_competitions' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'photo-competition-manager' ) ), 403 );
+		}
 
 		$category = sanitize_text_field( $this->get_post_string( 'category' ) );
 		$grade    = sanitize_text_field( $this->get_post_string( 'grade' ) );
-		$back     = $this->group_url( $competition_id, $category, $grade );
-		$result   = $this->awards->give( $competition_id, $category, $grade, sanitize_key( $this->get_post_string( 'award' ) ), absint( $this->get_post_string( 'entry_id' ) ) );
+		$entry_id = absint( $this->get_post_string( 'entry_id' ) );
 
-		if ( is_wp_error( $result ) ) {
-			$this->notice_and_redirect( self::GROUP, $result, '', '', $back );
+		switch ( $this->get_post_string( 'change' ) ) {
+			case 'give':
+				$result = $this->awards->give( $competition_id, $category, $grade, sanitize_key( $this->get_post_string( 'award' ) ), $entry_id, absint( $this->get_post_string( 'replaced_id' ) ) );
+				break;
+			case 'remove':
+				$result = $this->awards->remove( $competition_id, $category, $grade, $entry_id );
+				break;
+			case 'undo':
+				$result = $this->awards->undo( $competition_id, $category, $grade );
+				break;
+			default:
+				$result = new WP_Error( 'invalid_request', __( 'Invalid request.', 'photo-competition-manager' ) );
 		}
 
-		// The page shows the award in its slot, so it needs no notice.
-		wp_safe_redirect( $back );
-		exit;
+		$competition = $this->competitions->find( $competition_id );
+		$group       = $competition ? Awards::find_group( $this->awards->groups( $competition, $category ), $category, $grade ) : null;
+		$state       = $group ? $this->state( $competition, $group ) : array();
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) + $state );
+		}
+
+		wp_send_json_success( $state );
 	}
 
 	/**
@@ -136,8 +159,6 @@ class Awards_Controller {
 		wp_enqueue_style( 'photo-competition-manager-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/css/awards.css', array(), PHOTO_COMPETITION_MANAGER_VERSION );
 		wp_enqueue_style( 'photo-competition-manager-admin-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/css/admin-awards.css', array( 'photo-competition-manager-awards' ), PHOTO_COMPETITION_MANAGER_VERSION );
 		wp_enqueue_script( 'photo-competition-manager-admin-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/js/admin-awards.js', array(), PHOTO_COMPETITION_MANAGER_VERSION, true );
-
-		settings_errors( self::GROUP );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reading query vars to render the page.
 		$competition_id = isset( $_GET['competition'] ) ? absint( wp_unslash( $_GET['competition'] ) ) : 0;
@@ -185,34 +206,64 @@ class Awards_Controller {
 			);
 		}
 
-		$can_change = $this->workflow->can_change_awards( $competition, $selected['regraded'] ?? false );
-		$labels     = Awards::labels();
-		$entries    = new Entries( $this->competitions, null, null, null, $this->workflow );
-
-		$shortlist = array();
-		foreach ( $selected['shortlist'] ?? array() as $entry ) {
-			$shortlist[ (int) $entry['image']->id ] = $this->image( $entries, $competition, $entry ) + array( 'award' => $labels[ $entry['award'] ] ?? '' );
-		}
-
-		// An awarded image can have dropped off the shortlist since.
-		$awards = array();
-		foreach ( $selected['awards'] ?? array() as $award => $entry ) {
-			$awards[ $award ] = array(
-				'label' => $labels[ $award ],
-				'image' => $entry ? $shortlist[ (int) $entry['image']->id ] ?? $this->image( $entries, $competition, $entry ) : null,
-			);
-		}
-
-		return array(
+		$data = array(
 			'competition_id' => (int) $competition->id,
 			'tabs'           => $tabs,
 			'category'       => $selected['category'] ?? '',
 			'grade'          => $selected['grade'] ?? '',
-			'locked'         => is_wp_error( $can_change ) ? $can_change->get_error_message() : '',
-			'regraded'       => $selected['regraded'] ?? false,
-			'awards'         => $awards,
-			'shortlist'      => $shortlist,
-			'action_url'     => $this->group_url( (int) $competition->id ),
+		);
+
+		return $selected ? $data + $this->state( $competition, $selected ) + array(
+			'regraded'    => $selected['regraded'],
+			'shortlist'   => array_map( fn( array $entry ): array => $this->image( $competition, $entry ), $selected['shortlist'] ),
+			'ajax_url'    => admin_url( 'admin-ajax.php' ),
+			'ajax_action' => self::AJAX_ACTION,
+		) : $data;
+	}
+
+	/**
+	 * A category and grade's awards, as the page's script shows them.
+	 *
+	 * @param object               $competition Competition row.
+	 * @param array<string, mixed> $group       One of Awards::groups().
+	 * @return array{summary: string, status: string, awards: array<int, string>, progress: string, locked: bool}
+	 *         `summary` is the rendered award slots, and `status` the same in words. `awards` is entry ID => one of Awards::CHOICES.
+	 */
+	private function state( object $competition, array $group ): array {
+		$can_change = $this->workflow->can_change_awards( $competition, $group['regraded'] );
+		$slots      = array();
+		$held       = array();
+		$status     = array();
+
+		foreach ( Awards::labels() as $award => $label ) {
+			$entry           = $group['awards'][ $award ];
+			$slots[ $award ] = array(
+				'label' => $label,
+				'image' => $entry ? $this->image( $competition, $entry ) : null,
+			);
+
+			if ( $entry ) {
+				$held[ (int) $entry['image']->id ] = Awards::choice( $award );
+				/* translators: 1: award, e.g. "Gold", 2: image number */
+				$status[] = sprintf( __( '%1$s: image %2$d', 'photo-competition-manager' ), $label, $slots[ $award ]['image']['number'] );
+			}
+		}
+
+		return array(
+			'summary'  => $this->render_template(
+				'admin/awards/summary.php',
+				array(
+					'slots'    => $slots,
+					'locked'   => is_wp_error( $can_change ) ? $can_change->get_error_message() : '',
+					'given'    => $group['given'],
+					'needed'   => $group['needed'],
+					'can_undo' => null !== $this->awards->undoable( $competition, $group ),
+				)
+			),
+			'status'   => $status ? implode( ', ', $status ) : __( 'No awards given.', 'photo-competition-manager' ),
+			'awards'   => $held,
+			'progress' => Awards::progress( $group ),
+			'locked'   => is_wp_error( $can_change ),
 		);
 	}
 
@@ -220,19 +271,21 @@ class Awards_Controller {
 	 * An entry's image as the judges may see it: entry files are named after
 	 * the member, so it goes through the name-free permalink.
 	 *
-	 * @param Entries              $entries     Entries module.
 	 * @param object               $competition Competition row.
 	 * @param array<string, mixed> $entry       Ranked entry.
-	 * @return array{id: int, number: int, score: int, thumb: string}
+	 * @return array{id: int, number: int, score: int, thumb: string, full: string}
 	 */
-	private function image( Entries $entries, object $competition, array $entry ): array {
-		$urls = $entries->public_urls( $competition, $entry['image'] );
+	private function image( object $competition, array $entry ): array {
+		$this->entries ??= new Entries( $this->competitions, null, null, null, $this->workflow );
+
+		$urls = $this->entries->public_urls( $competition, $entry['image'] );
 
 		return array(
 			'id'     => (int) $entry['image']->id,
 			'number' => (int) $entry['image']->random_number,
 			'score'  => (int) $entry['total_score'],
 			'thumb'  => '' !== $urls['thumb'] ? $urls['thumb'] : $urls['full'],
+			'full'   => $urls['full'],
 		);
 	}
 

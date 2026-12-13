@@ -1,111 +1,352 @@
 /**
- * Tests for picking images and awards on the Awards page.
+ * Tests for giving awards on the Awards page, from an image or its preview.
  */
 
 require( '../../src/assets/js/admin-awards' );
 
+// jsdom has no modal dialogs. A browser closes the top one on Escape.
+HTMLDialogElement.prototype.showModal = function () {
+	this.setAttribute( 'open', '' );
+};
+HTMLDialogElement.prototype.close = function () {
+	this.removeAttribute( 'open' );
+	this.dispatchEvent( new Event( 'close' ) );
+};
+
+const CHOICES = [ 'gold', 'silver', 'bronze', 'honourable' ];
+const SLOTS = [ 'gold', 'silver', 'bronze', 'honourable_1', 'honourable_2' ];
+
+const choices = () => `<div>${ CHOICES.map( ( choice ) => `<button type="button" data-award="${ choice }" aria-pressed="false">${ choice }</button>` ).join( '' ) }</div>`;
+
 /**
- * Render a page with two images, Gold given and Silver empty, and record what it posts.
+ * What the server renders and returns for some awards.
  *
- * @return {Object} Functions to click an award or image, and the posts: [ award, image ].
+ * @param {Object}  slots  Slot => image ID.
+ * @param {boolean} locked Whether they can't change.
+ * @return {Object} The response's data.
  */
-function renderPage() {
-	document.body.innerHTML = `
-		<div class="photo-comp-awards"><form method="post">
-			<button type="submit" name="award" value="gold" class="photo-comp-awards-slot" data-filled="1">Gold</button>
-			<button type="submit" name="award" value="silver" class="photo-comp-awards-slot" data-filled="0">Silver</button>
-			<input type="radio" name="entry_id" value="11" />
-			<input type="radio" name="entry_id" value="22" />
-		</form></div>`;
-	document.dispatchEvent( new Event( 'DOMContentLoaded' ) );
-
-	const posts = [];
-	const form = document.querySelector( 'form' );
-	// This jsdom doesn't say which button submitted the form.
-	let submitter = null;
-	form.addEventListener( 'click', ( e ) => {
-		submitter = e.target.closest( 'button' ) || submitter;
-	}, true );
-	form.addEventListener( 'submit', ( e ) => {
-		// jsdom cannot navigate; record the submission and stop it here.
-		e.preventDefault();
-		const image = document.querySelector( 'input:checked' );
-		posts.push( [ submitter.value, image ? image.value : null ] );
+function state( slots, locked = false ) {
+	const given = Object.keys( slots ).length;
+	const awards = {};
+	Object.entries( slots ).forEach( ( [ slot, id ] ) => {
+		awards[ id ] = slot.replace( /_\d$/, '' );
 	} );
-
-	const imageInput = ( value ) => document.querySelector( `input[value="${ value }"]` );
-
 	return {
-		award: ( value ) => document.querySelector( `button[value="${ value }"]` ).click(),
-		image: ( value ) => imageInput( value ).click(),
-		// What browsers do for a key on an image: arrows move the pick, with a click; Enter clicks the first submit button.
-		arrowTo: ( from, to ) => {
-			const key = { key: 'ArrowRight', bubbles: true, cancelable: true };
-			if ( imageInput( from ).dispatchEvent( new KeyboardEvent( 'keydown', key ) ) ) {
-				imageInput( to ).click();
-			}
-			imageInput( to ).dispatchEvent( new KeyboardEvent( 'keyup', key ) );
-		},
-		enterOn: ( value ) => {
-			if ( imageInput( value ).dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Enter', bubbles: true, cancelable: true } ) ) ) {
-				form.querySelector( 'button' ).click();
-			}
-		},
-		posts,
+		summary: `<ul>${ SLOTS.map( ( slot ) =>
+			slots[ slot ]
+				? `<li data-slot="${ slot }" data-holder="${ slots[ slot ] }"><span class="photo-comp-awards-slot-number">Image ${ slots[ slot ] }</span><button type="button" data-remove>x</button></li>`
+				: `<li data-slot="${ slot }"><span>Empty</span></li>`
+		).join( '' ) }</ul><button type="button" data-undo${ given ? '' : ' disabled' }>Undo</button>`,
+		status: JSON.stringify( slots ),
+		awards,
+		progress: `Colour: Beginner (${ given }/5)`,
+		locked,
 	};
 }
 
+let requests;
+
+/**
+ * Render the page with four images, and start the script.
+ *
+ * @param {Object} slots Awards given already: slot => image ID.
+ */
+function renderPage( slots = {} ) {
+	const page = state( slots );
+	document.body.innerHTML = `
+		<p class="photo-comp-awards-groups"><a aria-current="page">${ page.progress }</a></p>
+		<div class="photo-comp-awards-app" data-ajax-url="/ajax" data-action="change" data-nonce="n" data-competition-id="7" data-category="colour" data-grade="beginner" data-failed="Not saved.">
+			<p role="status"></p>
+			<div class="photo-comp-awards-panel">
+				<div class="photo-comp-awards-summary" tabindex="-1">${ page.summary }</div>
+				<p class="photo-comp-awards-error"></p>
+			</div>
+			<ul>${ [ 1, 2, 3, 4 ].map( ( id ) => `
+				<li data-entry="${ id }">
+					<button type="button" class="photo-comp-awards-open" data-full="https://example.org/full/${ id }"><span class="photo-comp-awards-meta"><span>Image ${ id }</span> <span>4${ id } points</span></span></button>
+					${ choices().replace( `data-award="${ page.awards[ id ] }" aria-pressed="false"`, `data-award="${ page.awards[ id ] }" aria-pressed="true"` ) }
+				</li>` ).join( '' ) }</ul>
+			<dialog class="photo-comp-awards-preview" tabindex="-1">
+				<p class="photo-comp-awards-preview-title"></p>
+				<button type="button" data-close>Close</button>
+				<div class="photo-comp-awards-preview-stage"></div>
+				<button type="button" data-step="-1">Previous</button>${ choices() }<button type="button" data-step="1">Next</button>
+				<p class="photo-comp-awards-error"></p>
+			</dialog>
+			<dialog class="photo-comp-awards-chooser"><div class="photo-comp-awards-chooser-images"></div><button type="button" data-close>Cancel</button></dialog>
+		</div>
+		<input type="text" id="elsewhere" />`;
+
+	requests = [];
+	// Each request waits until the test answers it.
+	window.fetch = jest.fn( ( url, options ) => new Promise( ( resolve, reject ) => {
+		const { change, award, entry_id: entryId, replaced_id: replacedId } = Object.fromEntries( options.body );
+		requests.push( {
+			sent: [ change, award, entryId, replacedId ].filter( ( value ) => value !== undefined ),
+			answer: ( success, data ) => settle( resolve( { json: () => Promise.resolve( { success, data } ) } ) ),
+			answerWith: ( json ) => settle( resolve( { json } ) ),
+			drop: () => settle( reject( new TypeError( 'Failed to fetch' ) ) ),
+		} );
+	} ) );
+	document.dispatchEvent( new Event( 'DOMContentLoaded' ) );
+}
+
+const settle = () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+const sent = () => requests.map( ( request ) => request.sent );
+const last = () => requests[ requests.length - 1 ];
+const card = ( id ) => document.querySelector( `li[data-entry="${ id }"]` );
+const preview = () => document.querySelector( '.photo-comp-awards-preview' );
+const chooser = () => document.querySelector( '.photo-comp-awards-chooser' );
+const give = ( within, award ) => within.querySelector( `[data-award="${ award }"]` ).click();
+const pressed = ( within ) => Array.from( within.querySelectorAll( '[aria-pressed="true"]' ) ).map( ( button ) => button.dataset.award );
+const slot = ( name ) => document.querySelector( `[data-slot="${ name }"]` ).dataset.holder;
+const errors = () => Array.from( document.querySelectorAll( '.photo-comp-awards-error' ) ).map( ( error ) => error.textContent );
+const press = ( target, key, options = {} ) => {
+	const event = new KeyboardEvent( 'keydown', { key, bubbles: true, cancelable: true, ...options } );
+	target.dispatchEvent( event );
+	return event;
+};
+
 describe( 'giving awards', () => {
-	it( 'gives an award to the image picked before it', () => {
-		const page = renderPage();
-		page.image( 22 );
-		page.award( 'silver' );
-		expect( page.posts ).toEqual( [ [ 'silver', '22' ] ] );
+	it( 'gives an award with one click, and shows it on the image, in the summary and in the count', async () => {
+		renderPage();
+
+		give( card( 2 ), 'gold' );
+		expect( sent() ).toEqual( [ [ 'give', 'gold', '2' ] ] );
+		await last().answer( true, state( { gold: 2 } ) );
+
+		expect( pressed( card( 2 ) ) ).toEqual( [ 'gold' ] );
+		expect( slot( 'gold' ) ).toBe( '2' );
+		expect( document.querySelector( '[aria-current="page"]' ).textContent ).toBe( 'Colour: Beginner (1/5)' );
+		expect( document.querySelector( '[role="status"]' ).textContent ).toBe( '{"gold":2}' );
 	} );
 
-	it( 'gives an empty award picked first to the next image picked', () => {
-		const page = renderPage();
-		page.award( 'silver' );
-		expect( page.posts ).toEqual( [] );
+	it( 'removes an award clicked again, or with its remove button in the summary', async () => {
+		renderPage( { gold: 1, silver: 2 } );
 
-		page.image( 11 );
-		expect( page.posts ).toEqual( [ [ 'silver', '11' ] ] );
+		give( card( 1 ), 'gold' );
+		await last().answer( true, state( { silver: 2 } ) );
+		document.querySelector( '[data-slot="silver"] [data-remove]' ).click();
+		await last().answer( true, state( {} ) );
+
+		expect( sent() ).toEqual( [ [ 'remove', '1' ], [ 'remove', '2' ] ] );
+		expect( pressed( document ) ).toEqual( [] );
 	} );
 
-	it( 'empties a filled award when no image is picked', () => {
-		const page = renderPage();
-		page.award( 'gold' );
-		expect( page.posts ).toEqual( [ [ 'gold', null ] ] );
+	it( 'shows both sides of a swap', async () => {
+		renderPage( { gold: 1, silver: 2 } );
+
+		give( card( 2 ), 'gold' );
+		await last().answer( true, state( { gold: 2, silver: 1 } ) );
+
+		expect( pressed( card( 1 ) ) ).toEqual( [ 'silver' ] );
+		expect( pressed( card( 2 ) ) ).toEqual( [ 'gold' ] );
 	} );
 
-	it( 'drops a pick clicked a second time', () => {
-		const page = renderPage();
-		page.image( 11 );
-		page.image( 11 );
-		page.award( 'gold' );
-		expect( page.posts ).toEqual( [ [ 'gold', null ] ] );
+	it( 'undoes, and keeps the keyboard in the summary though it is replaced', async () => {
+		renderPage( { gold: 1 } );
+		const undo = document.querySelector( '[data-undo]' );
 
-		page.award( 'silver' );
-		page.award( 'silver' );
-		page.image( 11 );
-		expect( page.posts ).toHaveLength( 1 );
+		undo.focus();
+		undo.click();
+		expect( sent() ).toEqual( [ [ 'undo' ] ] );
+		await last().answer( true, state( {} ) );
+
+		expect( pressed( document ) ).toEqual( [] );
+		expect( document.querySelector( '.photo-comp-awards-summary' ).contains( document.activeElement ) ).toBe( true );
 	} );
 
-	it( "doesn't change Gold when Enter is pressed on an image", () => {
-		const page = renderPage();
-		page.enterOn( 11 );
-		page.image( 11 );
-		page.enterOn( 11 );
-		expect( page.posts ).toEqual( [] );
+	it( 'locks every award button once the server says they are locked', async () => {
+		renderPage( { gold: 1 } );
+
+		give( card( 2 ), 'silver' );
+		await last().answer( false, { message: 'Published.', ...state( { gold: 1 }, true ) } );
+
+		expect( Array.from( document.querySelectorAll( '[data-award]' ) ).every( ( button ) => button.disabled ) ).toBe( true );
+	} );
+} );
+
+describe( 'a third Honourable Mention', () => {
+	const choice = ( text ) => Array.from( chooser().querySelectorAll( 'button' ) ).find( ( button ) => button.textContent.includes( text ) );
+
+	it( 'asks which of the two to replace', async () => {
+		renderPage( { honourable_1: 1, honourable_2: 2 } );
+
+		give( card( 3 ), 'honourable' );
+		expect( requests ).toHaveLength( 0 );
+		expect( chooser().open ).toBe( true );
+
+		choice( 'Image 2' ).click();
+		expect( chooser().open ).toBe( false );
+		expect( sent() ).toEqual( [ [ 'give', 'honourable', '3', '2' ] ] );
 	} );
 
-	it( 'gives an award picked first only to the image chosen, not those the arrow keys pass', () => {
-		const page = renderPage();
-		page.award( 'silver' );
-		page.arrowTo( 11, 22 );
-		expect( page.posts ).toEqual( [] );
+	it( 'changes nothing when the question is cancelled', () => {
+		renderPage( { honourable_1: 1, honourable_2: 2 } );
+		give( card( 3 ), 'honourable' );
 
-		page.enterOn( 22 );
-		expect( page.posts ).toEqual( [ [ 'silver', '22' ] ] );
+		choice( 'Cancel' ).click();
+		expect( requests ).toHaveLength( 0 );
+
+		give( card( 3 ), 'gold' );
+		expect( sent() ).toEqual( [ [ 'give', 'gold', '3' ] ] );
+	} );
+} );
+
+describe( 'clicks faster than they are saved', () => {
+	it( 'saves one at a time, in order', async () => {
+		renderPage();
+
+		give( card( 1 ), 'gold' );
+		give( card( 2 ), 'silver' );
+		give( card( 3 ), 'gold' );
+		expect( sent() ).toEqual( [ [ 'give', 'gold', '1' ] ] );
+
+		await last().answer( true, state( { gold: 1 } ) );
+		expect( last().sent ).toEqual( [ 'give', 'silver', '2' ] );
+		await last().answer( true, state( { gold: 1, silver: 2 } ) );
+		expect( last().sent ).toEqual( [ 'give', 'gold', '3' ] );
+		await last().answer( true, state( { gold: 3, silver: 2 } ) );
+
+		expect( requests ).toHaveLength( 3 );
+		expect( pressed( card( 1 ) ) ).toEqual( [] );
+		expect( pressed( card( 3 ) ) ).toEqual( [ 'gold' ] );
+	} );
+
+	it( 'takes a click as meant after the ones before it', async () => {
+		renderPage( { gold: 1 } );
+
+		give( card( 2 ), 'gold' );
+		give( card( 1 ), 'gold' );
+		await last().answer( true, state( { gold: 2 } ) );
+
+		expect( last().sent ).toEqual( [ 'give', 'gold', '1' ] );
+	} );
+
+	it( 'takes a double click as one', async () => {
+		renderPage();
+
+		give( card( 1 ), 'gold' );
+		give( card( 1 ), 'gold' );
+		await last().answer( true, state( { gold: 1 } ) );
+
+		expect( requests ).toHaveLength( 1 );
+	} );
+} );
+
+describe( 'a change that fails', () => {
+	it( 'says why, shows the awards the server has and drops the clicks behind it', async () => {
+		renderPage( { gold: 1 } );
+
+		give( card( 2 ), 'gold' );
+		give( card( 3 ), 'silver' );
+		await last().answer( false, { message: 'Changed in another window.', ...state( { gold: 4 } ) } );
+
+		expect( errors()[ 0 ] ).toBe( 'Changed in another window.' );
+		expect( pressed( card( 4 ) ) ).toEqual( [ 'gold' ] );
+		expect( slot( 'gold' ) ).toBe( '4' );
+		expect( requests ).toHaveLength( 1 );
+	} );
+
+	it.each( [
+		[ 'the connection drops', () => last().drop() ],
+		[ 'the session has expired', () => last().answerWith( () => Promise.resolve( -1 ) ) ],
+		[ 'the reply is not JSON', () => last().answerWith( () => Promise.reject( new SyntaxError() ) ) ],
+	] )( 'keeps the saved awards when %s, and can try again', async ( name, fail ) => {
+		renderPage( { gold: 1 } );
+
+		give( card( 2 ), 'gold' );
+		await fail();
+		expect( errors()[ 0 ] ).toBe( 'Not saved.' );
+		expect( pressed( document ) ).toEqual( [ 'gold' ] );
+		expect( pressed( card( 1 ) ) ).toEqual( [ 'gold' ] );
+		expect( document.querySelector( '.is-saving' ) ).toBeNull();
+
+		give( card( 2 ), 'gold' );
+		await last().answer( true, state( { gold: 2 } ) );
+		expect( errors()[ 0 ] ).toBe( '' );
+		expect( pressed( card( 2 ) ) ).toEqual( [ 'gold' ] );
+	} );
+} );
+
+describe( 'the preview', () => {
+	const open = ( id ) => card( id ).querySelector( '.photo-comp-awards-open' ).click();
+	const shown = () => preview().querySelector( 'img' ).src;
+
+	it( 'shows the image with its award, and moves with the buttons and arrow keys', () => {
+		renderPage( { silver: 2 } );
+
+		open( 2 );
+		expect( preview().open ).toBe( true );
+		expect( shown() ).toBe( 'https://example.org/full/2' );
+		expect( preview().querySelector( '.photo-comp-awards-preview-title' ).textContent ).toBe( 'Image 2 · 42 points' );
+		expect( pressed( preview() ) ).toEqual( [ 'silver' ] );
+
+		preview().querySelector( '[data-step="1"]' ).click();
+		expect( shown() ).toBe( 'https://example.org/full/3' );
+		expect( pressed( preview() ) ).toEqual( [] );
+
+		press( preview(), 'ArrowLeft' );
+		press( preview(), 'ArrowLeft' );
+		press( preview(), 'ArrowLeft' );
+		expect( shown() ).toBe( 'https://example.org/full/1' );
+	} );
+
+	it( 'gives awards as the shortlist does, and shows them in all three places', async () => {
+		renderPage( { gold: 1 } );
+		open( 2 );
+
+		give( preview(), 'gold' );
+		expect( sent() ).toEqual( [ [ 'give', 'gold', '2' ] ] );
+		await last().answer( true, state( { gold: 2 } ) );
+
+		expect( pressed( preview() ) ).toEqual( [ 'gold' ] );
+		expect( pressed( card( 2 ) ) ).toEqual( [ 'gold' ] );
+		expect( slot( 'gold' ) ).toBe( '2' );
+	} );
+
+	it( 'gives an award to the image it was clicked on, though another is shown by the time it is saved', async () => {
+		renderPage();
+		open( 1 );
+
+		give( preview(), 'gold' );
+		press( preview(), 'ArrowRight' );
+		await last().answer( true, state( { gold: 1 } ) );
+
+		expect( pressed( preview() ) ).toEqual( [] );
+		expect( pressed( card( 1 ) ) ).toEqual( [ 'gold' ] );
+	} );
+
+	it( 'shows a failure, as the page behind it cannot be seen', async () => {
+		renderPage();
+		open( 1 );
+		give( preview(), 'gold' );
+		await last().drop();
+
+		expect( preview().querySelector( '.photo-comp-awards-error' ).textContent ).toBe( 'Not saved.' );
+	} );
+} );
+
+describe( 'keyboard shortcuts', () => {
+	it( 'give awards to the image that has focus, or is previewed', () => {
+		renderPage();
+		press( card( 1 ).querySelector( '.photo-comp-awards-open' ), 'g' );
+		expect( last().sent ).toEqual( [ 'give', 'gold', '1' ] );
+
+		renderPage();
+		card( 3 ).querySelector( '.photo-comp-awards-open' ).click();
+		press( preview(), 'H' );
+		expect( last().sent ).toEqual( [ 'give', 'honourable', '3' ] );
+	} );
+
+	it( 'leave other controls and browser shortcuts alone', () => {
+		renderPage( { gold: 1 } );
+
+		press( document.getElementById( 'elsewhere' ), 'g' );
+		press( document.querySelector( '[data-undo]' ), 'g' );
+		const find = press( card( 1 ).querySelector( '.photo-comp-awards-open' ), 'g', { metaKey: true } );
+
+		expect( find.defaultPrevented ).toBe( false );
+		expect( requests ).toHaveLength( 0 );
 	} );
 } );
