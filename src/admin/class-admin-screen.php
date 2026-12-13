@@ -89,6 +89,13 @@ class Admin_Screen {
 	private $results_controller;
 
 	/**
+	 * Awards controller.
+	 *
+	 * @var Awards_Controller
+	 */
+	private $awards_controller;
+
+	/**
 	 * Setup wizard controller.
 	 *
 	 * @var Setup_Wizard_Controller
@@ -150,6 +157,7 @@ class Admin_Screen {
 			$deps->results_ranking,
 			$deps->email_job_manager
 		);
+		$this->awards_controller           = new Awards_Controller( $deps->competitions );
 		$this->setup_wizard_controller     = new Setup_Wizard_Controller();
 		$this->email_templates_controller  = new Email_Templates_Controller();
 		$this->logs_controller             = new Logs_Controller( $deps->logs, $deps->competitions );
@@ -177,6 +185,7 @@ class Admin_Screen {
 		$this->types_controller->register();
 		$this->export_screen->register();
 		$this->results_controller->register();
+		$this->awards_controller->register();
 		$this->setup_wizard_controller->register();
 		$this->email_templates_controller->register();
 		$this->logs_controller->register();
@@ -270,6 +279,19 @@ class Admin_Screen {
 			'photo-competition-manager-results',
 			array( $this->results_controller, 'render' )
 		);
+
+		// Clubs that don't give awards don't see the page. The menu is built
+		// for every user in the admin, so others aren't made to look.
+		if ( current_user_can( 'manage_photo_competitions' ) && $this->awards_controller->competitions() ) {
+			add_submenu_page(
+				'photo-competition-manager',
+				__( 'Awards', 'photo-competition-manager' ),
+				__( 'Awards', 'photo-competition-manager' ),
+				'manage_photo_competitions',
+				Awards_Controller::PAGE,
+				array( $this->awards_controller, 'render' )
+			);
+		}
 
 		add_submenu_page(
 			'photo-competition-manager',

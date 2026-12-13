@@ -71,7 +71,8 @@ class Awards {
 	 * @return bool
 	 */
 	public static function enabled( object $competition ): bool {
-		return ! empty( Competition_Settings::get_voting_config( Competition_Settings::parse( $competition->settings ) )['give_awards'] );
+		// Off by default, so the defaults needn't be filled in: the admin menu asks this of every competition.
+		return ! empty( Competition_Settings::decode( $competition->settings )['voting']['give_awards'] );
 	}
 
 	/**
