@@ -200,6 +200,7 @@ class Type_Settings_Form {
 				'click_to_zoom'    => (bool) ( $voting['click_image_to_zoom'] ?? false ),
 				'several'          => (bool) ( $voting['several_categories'] ?? false ),
 				'give_awards'      => (bool) ( $voting['give_awards'] ?? false ),
+				'award_list_html'  => $this->render_award_list( array( 'voting' => $voting ) ),
 				'score_matrix_str' => implode( ', ', $voting['score_matrix'] ),
 			)
 		);

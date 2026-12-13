@@ -2048,6 +2048,45 @@ class Competitions_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( array( 'gold' => 'Kingfisher' ), $this->award_names( $id ) );
 	}
 
+	public function test_the_settings_form_lists_the_competitions_awards_to_edit_until_one_is_given(): void {
+		$id    = $this->create_competition( 'Awarded', 'awarded' );
+		$entry = Entry_Fixtures::insert_scored_entry( $id, 'colour', 'Ann', 'beginner', array( 9 ) );
+		$this->post_awards( $id, array( 'gold' => 'Otter "& Co"', 'silver' => 'Silver' ) );
+		$add_or_remove = '//button[@data-add-award or @data-remove-award]';
+
+		$html = $this->render_settings_tab( $id );
+		$this->assertSame( 1, $this->count_matching( $html, '//input[@name="awards[gold]"][@value=\'Otter "& Co"\']' ) );
+		$this->assertGreaterThan( 0, $this->count_matching( $html, $add_or_remove ) );
+
+		( new Awards() )->give( $id, 'colour', 'beginner', 'gold', $entry );
+
+		$html = $this->render_settings_tab( $id );
+		$this->assertSame( 1, $this->count_matching( $html, '//input[@name="awards[silver]"][@value="Silver"]' ), 'It can still be renamed.' );
+		$this->assertSame( 0, $this->count_matching( $html, $add_or_remove ) );
+	}
+
+	/**
+	 * A competition's Settings tab.
+	 *
+	 * @param int $id Competition ID.
+	 * @return string
+	 */
+	private function render_settings_tab( int $id ): string {
+		$this->reset_request();
+		$this->set_query(
+			array(
+				'action'      => 'edit',
+				'competition' => (string) $id,
+				'tab'         => 'settings',
+			)
+		);
+
+		ob_start();
+		$this->controller->render();
+
+		return (string) ob_get_clean();
+	}
+
 	/**
 	 * Save a competition's settings with a list of awards.
 	 *
