@@ -29,6 +29,8 @@
 			this.startTime = 0;
 			this.duration = 0; // Milliseconds each image shows for; 0 waits for a key.
 			this.loops = false; // Whether the first image follows the last.
+			this.isLoading = false; // Whether a slideshow has been asked for and hasn't started yet.
+			this.showing = 0; // Goes up with each image shown, so one that loads too late is ignored.
 
 			// Image pre-caching
 			this.imageCache = new Map();
@@ -303,6 +305,12 @@
 			const self = this;
 			const duration = this.durationFor($btn);
 
+			// A double click, or Enter while the button still has the focus.
+			if (this.isLoading || this.isRunning) {
+				return;
+			}
+			this.isLoading = true;
+
 			$.ajax({
 				url: photoCompetitionManagerSlideshow.ajaxUrl,
 				type: 'POST',
@@ -317,10 +325,12 @@
 						self.loops = loops;
 						self.start();
 					} else {
+						self.isLoading = false;
 						alert((response.data && response.data.message) || 'No images found for this category.');
 					}
 				},
 				error: function() {
+					self.isLoading = false;
 					alert('Failed to load slideshow images.');
 				}
 			});
@@ -331,6 +341,7 @@
 
 			// Pre-load the first image before starting
 			this.preloadImage(this.images[0].url).then(() => {
+				this.isLoading = false;
 				this.isRunning = true;
 				this.isPaused = false;
 				this.currentIndex = 0;
@@ -349,6 +360,7 @@
 			}).catch((error) => {
 				console.error('Failed to load first image:', error);
 				// Start anyway
+				this.isLoading = false;
 				this.isRunning = true;
 				this.isPaused = false;
 				this.currentIndex = 0;
@@ -386,6 +398,7 @@
 		stop() {
 			this.isRunning = false;
 			this.isPaused = false;
+			this.showing++;
 			this.stopAutoAdvance();
 
 			// Hide display
@@ -408,9 +421,17 @@
 
 			this.currentIndex = index;
 			const image = this.images[index];
+			const showing = ++this.showing;
+
+			// The last image's time is up, however long this one takes to load
+			this.stopAutoAdvance();
 
 			// Always wait for image to load before displaying and starting timer
 			this.preloadImage(image.url).then(() => {
+				if (showing !== this.showing) {
+					return;
+				}
+
 				// Image is loaded, now display it
 				this.displaySlide(image);
 
@@ -428,6 +449,10 @@
 				this.precacheNextImage(index);
 			}).catch((error) => {
 				console.error('Failed to load image:', error);
+				if (showing !== this.showing) {
+					return;
+				}
+
 				// Still try to display even if load failed
 				this.displaySlide(image);
 				if (this.meterRenderer) this.meterRenderer.reset();

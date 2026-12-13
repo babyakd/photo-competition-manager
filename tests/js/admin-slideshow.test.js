@@ -36,6 +36,20 @@ class LoadedImage {
 	}
 }
 
+/** An image that loads when the test says so: finishLoading( url ). */
+class SlowImage extends EventTarget {
+	set src( url ) {
+		SlowImage.loading[ url ] = this;
+	}
+}
+const finishLoading = async ( url ) => {
+	const image = SlowImage.loading[ url ];
+	image.complete = true;
+	image.onload();
+	image.dispatchEvent( new Event( 'load' ) );
+	await settle();
+};
+
 const settle = () => jest.advanceTimersByTimeAsync( 0 );
 const seconds = ( count ) => jest.advanceTimersByTimeAsync( count * 1000 );
 const shown = () => document.querySelector( '.slideshow-current-image' ).getAttribute( 'src' );
@@ -126,6 +140,82 @@ describe( 'the score slideshow', () => {
 		await settle();
 
 		expect( isPlaying() ).toBe( false );
+	} );
+
+	it( 'starts once when the button is pressed again, before it starts or while it plays', async () => {
+		const requests = [];
+		window.jQuery.ajax = ( request ) => requests.push( request );
+		const button = document.getElementById( 'scores' );
+		button.click();
+		button.click();
+		requests.forEach( ( request ) => request.success( { success: true, data: { images: IMAGES } } ) );
+		await settle();
+		await seconds( 3 );
+		button.click();
+
+		expect( requests ).toHaveLength( 1 );
+		expect( shown() ).toBe( '/2.jpg' );
+
+		pressEscape();
+		button.click();
+		expect( requests ).toHaveLength( 2 );
+	} );
+
+	it.each( [
+		[ 'is refused', ( request ) => request.success( { success: false, data: {} } ) ],
+		[ 'fails', ( request ) => request.error() ],
+	] )( 'can be started again after a request %s', async ( name, answer ) => {
+		window.jQuery.ajax = answer;
+		document.getElementById( 'scores' ).click();
+
+		await play( 'scores' );
+
+		expect( isPlaying() ).toBe( true );
+	} );
+
+	describe( 'with images that load slowly', () => {
+		const THREE = [ ...IMAGES, { ...IMAGES[ 0 ], id: 3, url: '/3.jpg', score: 25 } ];
+
+		beforeEach( async () => {
+			SlowImage.loading = {};
+			window.Image = SlowImage;
+			await play( 'scores', THREE );
+			await finishLoading( '/1.jpg' );
+		} );
+
+		it( 'gives an image its full time when a key is pressed just before the last one ran out', async () => {
+			await seconds( 2 );
+			press( 'ArrowRight' );
+			await seconds( 2 );
+			await finishLoading( '/2.jpg' );
+			await finishLoading( '/3.jpg' );
+
+			expect( shown() ).toBe( '/2.jpg' );
+			await seconds( 2 );
+			expect( shown() ).toBe( '/2.jpg' );
+			await seconds( 1 );
+			expect( shown() ).toBe( '/3.jpg' );
+		} );
+
+		it( 'ignores an image that loads after the slideshow moved on from it', async () => {
+			press( 'ArrowLeft' );
+			press( 'ArrowRight' );
+			await settle();
+			await finishLoading( '/3.jpg' );
+
+			expect( shown() ).toBe( '/1.jpg' );
+			expect( text( '.slide-score' ) ).toBe( '17' );
+		} );
+
+		it( 'ignores an image that loads after another slideshow started', async () => {
+			press( 'ArrowLeft' );
+			pressEscape();
+			await play( 'replay', [ { id: 1, url: '/1.jpg', random_number: 4 } ] );
+			await finishLoading( '/3.jpg' );
+
+			expect( shown() ).toBe( '/1.jpg' );
+			expect( document.querySelector( '.slideshow-score-info' ).style.display ).toBe( 'none' );
+		} );
 	} );
 
 	it( 'says why the scores were refused', async () => {
