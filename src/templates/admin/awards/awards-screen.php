@@ -10,7 +10,8 @@
  * $data['tabs']: its categories and grades with images (url, label with how
  * many awards are given, active). $data['category'] and $data['grade']: the
  * selected one's slugs. $data['locked'] (string): why the awards can't
- * change, or '' when they can. $data['awards']: award => its label and image,
+ * change, or '' when they can. $data['regraded'] (bool): they can only because
+ * an image's grade was corrected after they were locked. $data['awards']: award => its label and image,
  * null while empty. $data['shortlist']: the images to pick from, best first,
  * each with the label of the award it holds, or ''. An image has id, number,
  * score and thumb ('' when its file is missing). $data['action_url'].
@@ -60,6 +61,10 @@ foreach ( $data['tabs'] as $group_tab ) {
 	echo '<a href="' . esc_url( $group_tab['url'] ) . '" class="button' . ( $group_tab['active'] ? ' button-primary" aria-current="page' : '' ) . '">' . esc_html( $group_tab['label'] ) . '</a> ';
 }
 echo '</p>';
+
+if ( $data['regraded'] ) {
+	echo '<p><strong>' . esc_html__( 'A member\'s grade was corrected after results were published, so this grade\'s awards can change. Check that each one is still right.', 'photo-competition-manager' ) . '</strong></p>';
+}
 
 echo '<p>' . esc_html( '' !== $data['locked'] ? $data['locked'] : __( 'Click an image, then its award, or the award first, then the image. Click a filled award to empty it.', 'photo-competition-manager' ) ) . '</p>';
 

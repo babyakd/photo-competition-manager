@@ -185,7 +185,7 @@ class Awards_Controller {
 			);
 		}
 
-		$can_change = $this->workflow->can_change_awards( $competition );
+		$can_change = $this->workflow->can_change_awards( $competition, $selected['regraded'] ?? false );
 		$labels     = Awards::labels();
 		$entries    = new Entries( $this->competitions, null, null, null, $this->workflow );
 
@@ -209,6 +209,7 @@ class Awards_Controller {
 			'category'       => $selected['category'] ?? '',
 			'grade'          => $selected['grade'] ?? '',
 			'locked'         => is_wp_error( $can_change ) ? $can_change->get_error_message() : '',
+			'regraded'       => $selected['regraded'] ?? false,
 			'awards'         => $awards,
 			'shortlist'      => $shortlist,
 			'action_url'     => $this->group_url( (int) $competition->id ),

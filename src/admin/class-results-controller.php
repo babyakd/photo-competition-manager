@@ -17,6 +17,7 @@ use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Votes_Repository;
+use PhotoCompetitionManager\Service\Awards;
 use PhotoCompetitionManager\Service\Competition_Labels;
 use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Service\Email_Job_Manager;
@@ -341,17 +342,16 @@ class Results_Controller {
 				$this->notice_and_redirect( 'photo_competition_results', $changes, '', '', $redirect_url );
 			}
 
-			$this->notice_and_redirect(
-				'photo_competition_results',
-				true,
-				'grades_corrected',
-				empty( $changes ) ? __( 'No grades changed.', 'photo-competition-manager' ) : sprintf(
-					/* translators: %d: number of members */
-					_n( 'Corrected %d member\'s grade and ranked the results again.', 'Corrected %d members\' grades and ranked the results again.', count( $changes ), 'photo-competition-manager' ),
-					count( $changes )
-				),
-				$redirect_url
+			$message = empty( $changes ) ? __( 'No grades changed.', 'photo-competition-manager' ) : sprintf(
+				/* translators: %d: number of members */
+				_n( 'Corrected %d member\'s grade and ranked the results again.', 'Corrected %d members\' grades and ranked the results again.', count( $changes ), 'photo-competition-manager' ),
+				count( $changes )
 			);
+			if ( $changes && Awards::enabled( $competition ) ) {
+				$message .= ' ' . __( 'Check the awards in the old and new grades on the Awards page.', 'photo-competition-manager' );
+			}
+
+			$this->notice_and_redirect( 'photo_competition_results', true, 'grades_corrected', $message, $redirect_url );
 		}
 
 		if ( 'export_results_csv' === $action ) {

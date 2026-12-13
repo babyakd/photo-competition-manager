@@ -10,8 +10,10 @@ namespace PhotoCompetitionManager\Tests\Service;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Images_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
+use PhotoCompetitionManager\Repository\Votes_Repository;
 use PhotoCompetitionManager\Service\Awards;
 use PhotoCompetitionManager\Service\Competition_Workflow;
+use PhotoCompetitionManager\Service\Results_Ranking;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
 use PhotoCompetitionManager\Tests\Type_Fixtures;
 use PhotoCompetitionManager\Tests\Workflow_Fixtures;
@@ -174,8 +176,7 @@ class Awards_Test extends WP_UnitTestCase {
 		$this->give( 'silver', $second, 'advanced' );
 		Workflow_Fixtures::close_uploads( $this->competition_id );
 
-		$member_id = (int) ( new Images_Repository() )->find( $moved )->member_id;
-		( new Members_Repository() )->update( $member_id, array( 'grade' => 'advanced' ) );
+		( new Members_Repository() )->update( $this->member_of( $moved ), array( 'grade' => 'advanced' ) );
 
 		$refused = $this->workflow()->publish_results( $this->competition_id );
 		$this->assertWPError( $refused );
@@ -209,6 +210,61 @@ class Awards_Test extends WP_UnitTestCase {
 		$this->assertTrue( $this->workflow()->unpublish_results( $this->competition_id ) );
 		$this->assertWPError( $this->give( 'gold', $second ) );
 		$this->assertSame( $first, $this->held()['gold'] );
+	}
+
+	/**
+	 * The grade left behind still has an award for every image, so only the
+	 * move itself shows that it lost its Gold.
+	 */
+	public function test_a_grade_corrected_after_publishing_opens_the_awards_of_both_grades_and_no_others(): void {
+		list( $moved, $stayed ) = $this->enter( array( 9, 8 ) );
+		list( $first, $second ) = $this->enter( array( 8, 7 ), 'advanced' );
+		list( $other )          = $this->enter( array( 6 ), 'intermediate' );
+		$this->give( 'gold', $moved );
+		$this->give( 'silver', $stayed );
+		$this->give( 'gold', $first, 'advanced' );
+		$this->give( 'silver', $second, 'advanced' );
+		$this->give( 'gold', $other, 'intermediate' );
+		Workflow_Fixtures::publish_results( $this->competition_id );
+		( new Competitions_Repository() )->update( $this->competition_id, array( 'close_date' => '2020-02-01 00:00:00' ) );
+		$this->assertWPError( $this->give( 'gold', $stayed ), 'Nothing has been corrected yet.' );
+
+		$ranking = new Results_Ranking( new Images_Repository(), new Votes_Repository(), new Members_Repository() );
+		$ranking->correct_grades( $this->competition(), array( $this->member_of( $moved ) => 'advanced' ) );
+
+		$this->assertTrue( $this->give( 'gold', $moved, 'advanced' ) );
+		$this->assertTrue( $this->give( 'silver', $first, 'advanced' ) );
+		$this->assertTrue( $this->give( 'bronze', $second, 'advanced' ) );
+		$this->assertTrue( $this->give( 'gold', $stayed ) );
+		$this->assertWPError( $this->give( 'silver', $other, 'intermediate' ) );
+		$this->assertSame( array( 'gold' => $stayed ), array_filter( $this->held() ) );
+		$this->assertSame(
+			array(
+				'gold'   => $moved,
+				'silver' => $first,
+				'bronze' => $second,
+			),
+			array_filter( $this->held( 'advanced' ) )
+		);
+	}
+
+	public function test_a_grade_corrected_while_results_are_hidden_has_to_be_settled_before_publishing_again(): void {
+		list( $moved ) = $this->enter( array( 9 ) );
+		list( $first ) = $this->enter( array( 8 ), 'advanced' );
+		$this->give( 'gold', $moved );
+		$this->give( 'gold', $first, 'advanced' );
+		Workflow_Fixtures::publish_results( $this->competition_id );
+		$this->workflow()->unpublish_results( $this->competition_id );
+		( new Members_Repository() )->update( $this->member_of( $moved ), array( 'grade' => 'advanced' ) );
+
+		$refused = $this->workflow()->publish_results( $this->competition_id );
+		$this->assertWPError( $refused );
+		$this->assertStringContainsString( 'Colour: Advanced (0/2)', $refused->get_error_message() );
+
+		$this->assertTrue( $this->give( 'gold', $moved, 'advanced' ) );
+		$this->assertTrue( $this->give( 'silver', $first, 'advanced' ) );
+		$this->assertTrue( $this->workflow()->publish_results( $this->competition_id ) );
+		$this->assertTrue( $this->give( 'bronze', $first, 'advanced' ), 'A slip can still be put right after publishing.' );
 	}
 
 	/**
@@ -265,6 +321,16 @@ class Awards_Test extends WP_UnitTestCase {
 	 */
 	private function competition(): object {
 		return ( new Competitions_Repository() )->find( $this->competition_id );
+	}
+
+	/**
+	 * The member whose entry it is.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return int Member ID.
+	 */
+	private function member_of( int $entry_id ): int {
+		return (int) ( new Images_Repository() )->find( $entry_id )->member_id;
 	}
 
 	/**

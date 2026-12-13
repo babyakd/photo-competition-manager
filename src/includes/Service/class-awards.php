@@ -96,22 +96,33 @@ class Awards {
 	 *
 	 * @param object $competition   Competition row.
 	 * @param string $only_category Slug of the only category wanted, or '' for them all.
-	 * @return array<int, array{category: string, grade: string, label: string, shortlist: array<int, array<string, mixed>>, awards: array<string, array<string, mixed>|null>, holders: array<string, int[]>, given: int, needed: int}>
+	 * @return array<int, array{category: string, grade: string, label: string, shortlist: array<int, array<string, mixed>>, awards: array<string, array<string, mixed>|null>, holders: array<string, int[]>, given: int, needed: int, regraded: bool}>
 	 *         The shortlist, and each award's holder or null, are entries as Results_Ranking::rank_category() gives them,
 	 *         each with the `award` it holds, or ''. Correcting a member's grade can bring in an award the grade has
 	 *         already given: `holders` has every entry ID with each award, and one that two entries hold counts as not given.
 	 *         It's complete once `given` reaches `needed`: every award, or one per image when it has fewer.
+	 *         `regraded` says an image has moved into or out of the grade since the awards were locked, so they may change.
 	 */
 	public function groups( object $competition, string $only_category = '' ): array {
 		$groups = array();
 		$given  = $this->workflow->awards( $competition );
+		$locked = $this->workflow->grades_when_awards_locked( $competition );
 
 		foreach ( Competition_Settings::get_categories( Competition_Settings::parse( $competition->settings ) ) as $category ) {
 			if ( '' !== $only_category && $only_category !== (string) $category['slug'] ) {
 				continue;
 			}
 
-			foreach ( $this->ranking->rank_category( (int) $competition->id, (string) $category['slug'] ) as $grade ) {
+			$grades   = $this->ranking->rank_category( (int) $competition->id, (string) $category['slug'] );
+			$regraded = array();
+			foreach ( self::grades_by_entry( $grades ) as $entry_id => $slug ) {
+				if ( isset( $locked[ $entry_id ] ) && $locked[ $entry_id ] !== $slug ) {
+					$regraded[ $slug ]                = true;
+					$regraded[ $locked[ $entry_id ] ] = true;
+				}
+			}
+
+			foreach ( $grades as $grade ) {
 				$entries = array_values( array_filter( $grade['entries'], static fn( array $entry ): bool => null !== $entry['image'] ) );
 
 				if ( $grade['ungraded'] || ! $entries ) {
@@ -139,6 +150,7 @@ class Awards {
 					'holders'   => $holders,
 					'given'     => count( array_filter( $awards ) ),
 					'needed'    => min( count( self::AWARDS ), count( $entries ) ),
+					'regraded'  => isset( $regraded[ $grade['slug'] ] ),
 				);
 			}
 		}
@@ -168,7 +180,8 @@ class Awards {
 
 	/**
 	 * The categories and grades still missing awards, each with how many it
-	 * has, e.g. "Colour: Beginner (3/5)".
+	 * has, e.g. "Colour: Beginner (3/5)". Those whose awards are locked are
+	 * left out, as nobody can give them.
 	 *
 	 * @since 0.7.0
 	 *
@@ -178,12 +191,29 @@ class Awards {
 	public function missing( object $competition ): array {
 		$missing = array();
 		foreach ( $this->groups( $competition ) as $group ) {
-			if ( $group['given'] < $group['needed'] ) {
+			if ( $group['given'] < $group['needed'] && true === $this->workflow->can_change_awards( $competition, $group['regraded'] ) ) {
 				$missing[] = self::progress( $group );
 			}
 		}
 
 		return $missing;
+	}
+
+	/**
+	 * The grade each image is judged in, ungraded ones included.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @return array<int, string> Entry ID => grade slug, '' for ungraded.
+	 */
+	public function grades( object $competition ): array {
+		$grades = array();
+		foreach ( Competition_Settings::get_categories( Competition_Settings::parse( $competition->settings ) ) as $category ) {
+			$grades += self::grades_by_entry( $this->ranking->rank_category( (int) $competition->id, (string) $category['slug'] ) );
+		}
+
+		return $grades;
 	}
 
 	/**
@@ -233,7 +263,26 @@ class Awards {
 			$changes[ $entry_id ] = $award;
 		}
 
-		return $this->workflow->change_awards( $competition_id, $changes );
+		return $this->workflow->change_awards( $competition_id, $changes, $group['regraded'] );
+	}
+
+	/**
+	 * The grade of each image in a ranked category.
+	 *
+	 * @param array<int, array<string, mixed>> $grades What Results_Ranking::rank_category() returned.
+	 * @return array<int, string> Entry ID => grade slug, '' for ungraded.
+	 */
+	private static function grades_by_entry( array $grades ): array {
+		$by_entry = array();
+		foreach ( $grades as $grade ) {
+			foreach ( $grade['entries'] as $entry ) {
+				if ( $entry['image'] ) {
+					$by_entry[ (int) $entry['image']->id ] = (string) $grade['slug'];
+				}
+			}
+		}
+
+		return $by_entry;
 	}
 
 	/**

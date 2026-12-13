@@ -12,7 +12,11 @@ require_once __DIR__ . '/class-admin-controller-test-case.php';
 use PhotoCompetitionManager\Admin\Admin_Screen;
 use PhotoCompetitionManager\Admin\Awards_Controller;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
+use PhotoCompetitionManager\Repository\Images_Repository;
+use PhotoCompetitionManager\Repository\Members_Repository;
+use PhotoCompetitionManager\Repository\Votes_Repository;
 use PhotoCompetitionManager\Service\Awards;
+use PhotoCompetitionManager\Service\Results_Ranking;
 use PhotoCompetitionManager\Tests\Entry_Files;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
 use PhotoCompetitionManager\Tests\Type_Fixtures;
@@ -137,6 +141,21 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( 2, $this->count_matching( $html, '//button[@data-filled="1"]' ) );
 		$this->assertSame( 0, $this->count_matching( $html, '//button[@name="award"][not(ancestor::fieldset[@disabled])]' ) );
 		$this->assertStringContainsString( 'Results have been published', $html );
+	}
+
+	public function test_a_grade_corrected_after_publishing_can_have_its_awards_fixed_on_the_page(): void {
+		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'gold', $this->entries[0] );
+		( new Awards() )->give( $this->competition_id, 'colour', 'beginner', 'silver', $this->entries[1] );
+		( new Awards() )->give( $this->competition_id, 'colour', 'advanced', 'gold', $this->advanced_entry );
+		Workflow_Fixtures::publish_results( $this->competition_id );
+		( new Competitions_Repository() )->update( $this->competition_id, array( 'close_date' => '2020-02-01 00:00:00' ) );
+		$winner = (int) ( new Images_Repository() )->find( $this->entries[0] )->member_id;
+		( new Results_Ranking( new Images_Repository(), new Votes_Repository(), new Members_Repository() ) )->correct_grades( ( new Competitions_Repository() )->find( $this->competition_id ), array( $winner => 'advanced' ) );
+
+		$this->assertSame( 5, $this->count_matching( $this->render_page(), '//button[@name="award"][not(ancestor::fieldset[@disabled])]' ) );
+
+		$this->post_award( 'gold', $this->entries[1] );
+		$this->assertSame( 1, $this->count_matching( $this->render_page(), '//button[@value="gold"][@data-filled="1"][contains(., "6")]' ) );
 	}
 
 	public function test_the_page_offers_only_competitions_that_give_awards(): void {

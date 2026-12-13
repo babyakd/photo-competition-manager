@@ -665,7 +665,8 @@ class Competition_Workflow {
 	/**
 	 * Whether results may be published: uploads are closed, no category is
 	 * accepting votes, and every award is given when the competition gives
-	 * them. Locked awards can't be added to, so they're not checked again.
+	 * them. Locked awards can't be added to, so they're not checked again,
+	 * except in a grade an image has moved into or out of since.
 	 *
 	 * @since 0.7.0 Requires the awards.
 	 *
@@ -679,7 +680,7 @@ class Competition_Workflow {
 			return $finished;
 		}
 
-		if ( true === $this->can_change_awards( $competition ) ) {
+		if ( Awards::enabled( $competition ) ) {
 			$missing = ( new Awards( $this->ranking(), $this ) )->missing( $competition );
 			if ( $missing ) {
 				return new WP_Error(
@@ -737,14 +738,25 @@ class Competition_Workflow {
 			return $allowed;
 		}
 
+		// Publishing locks the awards, so a grade corrected later is told by comparing with these.
+		$grades = true === $this->can_change_awards( $competition ) ? ( new Awards( $this->ranking(), $this ) )->grades( $competition ) : null;
+
 		$recorded = $this->ranking()->record( $competition );
 
 		if ( is_wp_error( $recorded ) ) {
 			return $recorded;
 		}
 
-		// The awards were checked above, and checking them ranks every category, so that isn't repeated here.
-		return $this->set_flag( $competition_id, 'results_published', true, fn( $competition ) => $this->check_uploads_and_voting_closed( $competition ) );
+		return $this->transition(
+			$competition_id,
+			// The awards were checked above, and checking them ranks every category, so that isn't repeated here.
+			fn( $competition ) => $this->check_uploads_and_voting_closed( $competition ),
+			function ( array $state ) use ( $grades ) {
+				$state['results_published'] = true;
+				$state['awards_grades']     = $grades ?? $state['awards_grades'];
+				return $state;
+			}
+		);
 	}
 
 	/**
@@ -791,23 +803,37 @@ class Competition_Workflow {
 	/**
 	 * Whether the judges' awards may change: the competition gives awards,
 	 * and its results have never been published. Hiding them again doesn't
-	 * unlock the awards.
+	 * unlock the awards. Those of a grade that an image has moved into or out
+	 * of since they were locked may still change.
 	 *
 	 * @since 0.7.0
 	 *
 	 * @param object $competition Competition row.
+	 * @param bool   $regraded    Whether it's about such a grade: the `regraded` of Awards::groups().
 	 * @return true|WP_Error 'no_awards' or 'awards_locked'.
 	 */
-	public function can_change_awards( object $competition ) {
+	public function can_change_awards( object $competition, bool $regraded = false ) {
 		if ( ! Awards::enabled( $competition ) ) {
 			return new WP_Error( 'no_awards', __( 'This competition doesn\'t give awards.', 'photo-competition-manager' ) );
 		}
 
-		if ( $this->state( $competition )['awards_locked'] ) {
+		if ( ! $regraded && $this->state( $competition )['awards_locked'] ) {
 			return new WP_Error( 'awards_locked', __( 'Results have been published, so the awards can\'t change.', 'photo-competition-manager' ) );
 		}
 
 		return true;
+	}
+
+	/**
+	 * The grade each image was judged in when the awards were locked.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object $competition Competition row.
+	 * @return array<int, string> Entry ID => grade slug, '' for ungraded. Empty until they're locked.
+	 */
+	public function grades_when_awards_locked( object $competition ): array {
+		return $this->state( $competition )['awards_grades'];
 	}
 
 	/**
@@ -818,12 +844,13 @@ class Competition_Workflow {
 	 *
 	 * @param int                     $competition_id Competition ID.
 	 * @param array<int, string|null> $changes        Entry ID => one of Awards::AWARDS, or null for none.
+	 * @param bool                    $regraded       Whether an image has moved into or out of their grade since the awards were locked.
 	 * @return true|WP_Error See can_change_awards().
 	 */
-	public function change_awards( int $competition_id, array $changes ) {
+	public function change_awards( int $competition_id, array $changes, bool $regraded = false ) {
 		return $this->transition(
 			$competition_id,
-			array( $this, 'can_change_awards' ),
+			fn( $competition ) => $this->can_change_awards( $competition, $regraded ),
 			function ( array $state ) use ( $changes ) {
 				$state['awards'] = array_filter( array_replace( $state['awards'], $changes ) );
 				return $state;
@@ -1649,7 +1676,7 @@ class Competition_Workflow {
 	 * Read the stored workflow, filling in a new competition's empty state.
 	 *
 	 * @param object $competition Competition row.
-	 * @return array{uploads_closed: bool, results_published: bool, stages: array<string, string>, links_sent: array<string, string>, upload_links_sent_on_open: string|null, announced: array{at: string, job_id: string, count: int, earlier: array<int, array{at: string, count: int}>}|null, finalised: bool, run: array<string, array<int, int>>, left_out: int[], awards: array<int, string>, awards_locked: bool}
+	 * @return array{uploads_closed: bool, results_published: bool, stages: array<string, string>, links_sent: array<string, string>, upload_links_sent_on_open: string|null, announced: array{at: string, job_id: string, count: int, earlier: array<int, array{at: string, count: int}>}|null, finalised: bool, run: array<string, array<int, int>>, left_out: int[], awards: array<int, string>, awards_locked: bool, awards_grades: array<int, string>}
 	 */
 	private function state( object $competition ): array {
 		$stored = json_decode( (string) ( $competition->workflow ?? '' ), true );
@@ -1692,6 +1719,7 @@ class Competition_Workflow {
 			'awards'                    => array_filter( is_array( $stored['awards'] ?? null ) ? $stored['awards'] : array(), fn( $award ) => in_array( $award, Awards::AWARDS, true ) ),
 			// Published results lock the awards for good: hiding them saves this as true.
 			'awards_locked'             => ! empty( $stored['awards_locked'] ) || ! empty( $stored['results_published'] ),
+			'awards_grades'             => is_array( $stored['awards_grades'] ?? null ) ? $stored['awards_grades'] : array(),
 		);
 	}
 }
