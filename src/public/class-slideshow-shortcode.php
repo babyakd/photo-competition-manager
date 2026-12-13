@@ -307,18 +307,18 @@ class Slideshow_Shortcode {
 	 * Every category's slides with their total scores: category by category,
 	 * grade by grade as on the results page, and in run order within a grade.
 	 *
-	 * Ungraded entries are left out, as they are of the results page. Each
-	 * slide says who its image is by unless the competition hides that; in an
-	 * interclub competition it's the club, never the photographer.
+	 * Ungraded entries are left out, as they are of the results page. In an
+	 * interclub competition each slide names the image's club, never its
+	 * photographer. In any other competition nobody is named.
 	 *
 	 * @param object $competition Competition record.
 	 * @return array<int, array{id: int, url: string, random_number: int, position: int, score: int, category: string, grade: string, author?: string}>
 	 */
 	private function score_slides( object $competition ): array {
-		$settings     = Competition_Settings::parse( $competition->settings );
-		$show_authors = ! empty( $settings['slideshow']['show_authors'] );
-		$labels       = new Competition_Labels();
-		$slides       = array();
+		$settings  = Competition_Settings::parse( $competition->settings );
+		$interclub = $settings['interclub']['enabled'];
+		$labels    = new Competition_Labels();
+		$slides    = array();
 
 		foreach ( Competition_Settings::get_categories( $settings ) as $category ) {
 			$in_run = array_column( $this->slides( $competition, $this->workflow->in_run( $competition, $category['slug'] ) ), null, 'id' );
@@ -340,7 +340,7 @@ class Slideshow_Shortcode {
 					$slide['category'] = $category['label'];
 					$slide['grade']    = $group['label'];
 
-					if ( $show_authors ) {
+					if ( $interclub ) {
 						$slide['author'] = $labels->member_name( $results[ $id ]['member'] );
 					}
 

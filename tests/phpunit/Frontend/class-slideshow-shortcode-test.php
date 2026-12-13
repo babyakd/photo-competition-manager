@@ -216,14 +216,14 @@ class Slideshow_Shortcode_Test extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * A competition saved before the setting existed shows authors.
-	 */
-	public function test_score_slides_name_the_member_by_default(): void {
+	public function test_score_slides_never_name_the_member_outside_an_interclub_competition(): void {
 		$entry = $this->add_scored_entry( 'colour', 'Jane Murphy', 'beginner', array( 9 ) );
 		$this->finish_voting( array( 'colour' => array( $entry => 1 ) ) );
 
-		$this->assertSame( 'Jane Murphy', $this->fetch_score_slides()['data']['images'][0]['author'] );
+		$response = $this->fetch_score_slides();
+
+		$this->assertSame( 9, $response['data']['images'][0]['score'] );
+		$this->assertStringNotContainsString( 'Jane Murphy', wp_json_encode( $response ) );
 	}
 
 	public function test_score_slides_name_an_interclub_entrys_club_and_never_its_photographer(): void {
@@ -234,16 +234,6 @@ class Slideshow_Shortcode_Test extends WP_UnitTestCase {
 		$response = $this->fetch_score_slides();
 
 		$this->assertSame( 'Lee Camera Club', $response['data']['images'][0]['author'] );
-		$this->assertStringNotContainsString( 'Jane Murphy', wp_json_encode( $response ) );
-	}
-
-	public function test_score_slides_leave_authors_out_when_the_competition_hides_them(): void {
-		$entry = $this->add_scored_entry( 'colour', 'Jane Murphy', 'beginner', array( 9 ) );
-		$this->finish_voting( array( 'colour' => array( $entry => 1 ) ), array( 'slideshow' => array( 'show_authors' => false ) ) );
-
-		$response = $this->fetch_score_slides();
-
-		$this->assertSame( 9, $response['data']['images'][0]['score'] );
 		$this->assertStringNotContainsString( 'Jane Murphy', wp_json_encode( $response ) );
 	}
 

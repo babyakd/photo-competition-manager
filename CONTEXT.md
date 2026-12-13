@@ -133,7 +133,7 @@ The sum of an entry's votes. An entry with no votes has a total score of 0. It's
 _Avoid_: Score (alone), points
 
 **Score slideshow**:
-The slideshow an organiser plays from Voting Controls once every category is done, to announce results in the room: every image with its total score, category by category and grade by grade, in run order, over and over until it's stopped. It never shows positions or a judge's scores. Its scores are refused until voting has closed in every category with entries. It names each image's member, or only the club in an interclub competition, unless the competition's **Show authors on the score slideshow** setting is off. It's a competition setting, not one a type holds, and it's on by default.
+The slideshow an organiser plays from Voting Controls once every category is done, to announce results in the room: every image with its total score, category by category and grade by grade, in run order, over and over until it's stopped. It never shows positions or a judge's scores. Its scores are refused until voting has closed in every category with entries. In an interclub competition it names each image's club, never the photographer. In any other competition it names nobody.
 _Avoid_: Results slideshow
 
 **Ungraded entry**:

@@ -16,8 +16,7 @@
  * hash is stored. $data['click_to_zoom'] (bool). $data['voting_ui_type']
  * (string): 'buttons' or 'dropdown'. $data['score_matrix_text'] (string):
  * comma-separated score matrix values. $data['progress_meter_type']
- * (string): 'bar', 'line', 'dots', or 'radial'. $data['show_authors']
- * (bool): the score slideshow says who each image is by. $data['urls']
+ * (string): 'bar', 'line', 'dots', or 'radial'. $data['urls']
  * (array{upload_page: string, voting_page: string}).
  * $data['share_hash'] (string): results share hash, or '' when not
  * generated. $data['share_url'] (string): the results page with the share
@@ -145,14 +144,6 @@ foreach ( $meter_types as $meter_type_slug => $label ) {
 
 echo '</div>';
 echo '<span class="description">' . esc_html__( 'Choose the progress indicator style shown during the slideshow.', 'photo-competition-manager' ) . '</span>';
-
-echo '<p>';
-echo '<label for="slideshow_show_authors">';
-echo '<input type="checkbox" id="slideshow_show_authors" name="slideshow_show_authors" value="1"' . checked( $data['show_authors'], true, false ) . ' />';
-echo ' ' . esc_html__( 'Show authors on the score slideshow', 'photo-competition-manager' );
-echo '</label><br />';
-echo '<span class="description">' . esc_html__( 'Show scores, on Voting Controls once every category is done, plays every image with its total score. Ticked, each image also shows the member\'s name, or the club\'s name in an interclub competition. Photographers are never named.', 'photo-competition-manager' ) . '</span>';
-echo '</p>';
 
 echo '<h3>' . esc_html__( 'URLs', 'photo-competition-manager' ) . '</h3>';
 

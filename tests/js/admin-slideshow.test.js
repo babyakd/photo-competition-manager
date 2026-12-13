@@ -3,8 +3,8 @@
  */
 
 const IMAGES = [
-	{ id: 1, url: '/1.jpg', random_number: 4, score: 17, category: 'Colour', grade: 'Beginner', author: 'Jane Murphy' },
-	{ id: 2, url: '/2.jpg', random_number: 9, score: 0, category: 'Mono', grade: 'Advanced', author: 'John Daly' },
+	{ id: 1, url: '/1.jpg', random_number: 4, score: 17, category: 'Colour', grade: 'Beginner', author: 'Lee Camera Club' },
+	{ id: 2, url: '/2.jpg', random_number: 9, score: 0, category: 'Mono', grade: 'Advanced', author: 'Shandon Photo Club' },
 ];
 
 const PAGE = `
@@ -74,7 +74,7 @@ describe( 'the score slideshow', () => {
 
 		expect( shown() ).toBe( '/1.jpg' );
 		expect( text( '.slide-score' ) ).toBe( '17' );
-		expect( text( '.slide-author' ) ).toBe( 'Jane Murphy' );
+		expect( text( '.slide-author' ) ).toBe( 'Lee Camera Club' );
 		expect( text( '.slide-category' ) ).toContain( 'Colour' );
 		expect( text( '.slide-category' ) ).toContain( 'Beginner' );
 
@@ -82,12 +82,12 @@ describe( 'the score slideshow', () => {
 
 		expect( shown() ).toBe( '/2.jpg' );
 		expect( text( '.slide-score' ) ).toBe( '0' );
-		expect( text( '.slide-author' ) ).toBe( 'John Daly' );
+		expect( text( '.slide-author' ) ).toBe( 'Shandon Photo Club' );
 	} );
 
 	it( 'names nobody when the slides have no author', async () => {
 		await play( 'scores' );
-		expect( text( '.slide-author' ) ).toBe( 'Jane Murphy' );
+		expect( text( '.slide-author' ) ).toBe( 'Lee Camera Club' );
 		pressEscape();
 
 		await play( 'scores', [ { ...IMAGES[ 1 ], author: undefined } ] );

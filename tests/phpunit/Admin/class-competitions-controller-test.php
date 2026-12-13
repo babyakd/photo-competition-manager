@@ -1579,22 +1579,6 @@ class Competitions_Controller_Test extends Admin_Controller_Test_Case {
 	}
 
 	/**
-	 * The score slideshow's authors are shown until an admin unticks them on
-	 * the competition's Settings tab, and ticking brings them back.
-	 */
-	public function test_settings_tab_turns_the_score_slideshows_authors_off_and_on(): void {
-		$id    = $this->create_competition( 'Settings Comp', 'settings-comp' );
-		$saved = array( $this->settings( $id )['slideshow']['show_authors'] );
-
-		foreach ( array( array(), array( 'slideshow_show_authors' => '1' ) ) as $posted ) {
-			$this->post_scored_by( $id, 'password', $posted );
-			$saved[] = $this->settings( $id )['slideshow']['show_authors'];
-		}
-
-		$this->assertSame( array( true, false, true ), $saved );
-	}
-
-	/**
 	 * An old hashed voting password isn't shown in the form, so saving with
 	 * the field blank keeps it.
 	 */
