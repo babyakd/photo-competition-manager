@@ -61,6 +61,59 @@ describe( 'voting validation', () => {
 		jest.useRealTimers();
 	} );
 
+	const warnsOnLeave = () => ! window.dispatchEvent( new Event( 'beforeunload', { cancelable: true } ) );
+
+	it( 'warns only while the ballot has scores', () => {
+		renderForm( 2 );
+		expect( warnsOnLeave() ).toBe( false );
+
+		voteFor( 1 );
+		expect( warnsOnLeave() ).toBe( true );
+
+		document.querySelector( 'input' ).checked = false;
+		expect( warnsOnLeave() ).toBe( false );
+	} );
+
+	it( 'counts a dropdown score already selected when the page loads', () => {
+		document.body.innerHTML = `
+			<form class="voting-form">
+				<div class="voting-image-item">
+					<select name="votes[1]"><option value=""></option><option selected>5</option></select>
+				</div>
+			</form>`;
+		document.dispatchEvent( new Event( 'DOMContentLoaded' ) );
+
+		expect( warnsOnLeave() ).toBe( true );
+		document.querySelector( 'select' ).value = '';
+		expect( warnsOnLeave() ).toBe( false );
+	} );
+
+	it( 'does not warn when submitting the only scored ballot', () => {
+		renderForm( 1 );
+		voteFor( 1 );
+		submit();
+		expect( warnsOnLeave() ).toBe( false );
+	} );
+
+	it( 'protects other ballots on submit and the original ballot if the voter stays', () => {
+		renderForm( 1 );
+		const other = document.querySelector( 'form' ).cloneNode( true );
+		document.body.appendChild( other );
+		voteFor( 2 );
+		submit();
+
+		expect( warnsOnLeave() ).toBe( true );
+		other.querySelector( 'input' ).checked = false;
+		expect( warnsOnLeave() ).toBe( true );
+	} );
+
+	it( 'still warns after an incomplete ballot fails validation', () => {
+		renderForm( 2 );
+		voteFor( 1 );
+		submit();
+		expect( warnsOnLeave() ).toBe( true );
+	} );
+
 	it( 'counts the votes so far', () => {
 		renderForm( 3 );
 		voteFor( 1 );
