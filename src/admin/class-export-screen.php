@@ -531,6 +531,8 @@ class Export_Screen {
 	/**
 	 * The name the originals ZIP downloads as.
 	 *
+	 * @since 0.7.0
+	 *
 	 * @param int $competition_id Competition ID.
 	 * @return string File name.
 	 */

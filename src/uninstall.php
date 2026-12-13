@@ -195,6 +195,8 @@ function photo_competition_manager_delete_options() {
 /**
  * Delete the folder in uploads where versions before 0.7.0 built the originals ZIP.
  *
+ * @since 0.7.0
+ *
  * @return void
  */
 function photo_competition_manager_delete_old_export_zips() {

@@ -96,6 +96,8 @@ class Uninstaller_Test extends WP_UnitTestCase {
 		$folder = wp_upload_dir()['basedir'] . '/photo-competition-manager-temp';
 		$this->assertTrue( wp_mkdir_p( $folder ) );
 		$this->assertNotFalse( file_put_contents( $folder . '/originals-spring-show.zip', 'zip' ) );
+		// Some security plugins put one in every folder under uploads.
+		$this->assertNotFalse( file_put_contents( $folder . '/.htaccess', 'deny from all' ) );
 
 		Uninstaller::delete_old_export_zips();
 

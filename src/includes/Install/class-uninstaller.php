@@ -93,8 +93,9 @@ class Uninstaller {
 			return;
 		}
 
-		foreach ( (array) glob( $folder . '/*' ) as $file ) {
-			wp_delete_file( $file );
+		// Hidden files too, such as an .htaccess a security plugin added.
+		foreach ( array_diff( (array) scandir( $folder ), array( '.', '..' ) ) as $file ) {
+			wp_delete_file( $folder . '/' . $file );
 		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 		rmdir( $folder );
