@@ -204,6 +204,7 @@ class Awards_Controller {
 				'url'    => $this->group_url( (int) $competition->id, $group['category'], $group['grade'] ),
 				'label'  => Awards::progress( $group ),
 				'active' => $group === $selected,
+				'ready'  => $group['given'] >= $group['needed'],
 			);
 		}
 
@@ -227,7 +228,7 @@ class Awards_Controller {
 	 *
 	 * @param object               $competition Competition row.
 	 * @param array<string, mixed> $group       One of Awards::groups().
-	 * @return array{summary: string, status: string, awards: array<int, string>, progress: string, locked: bool}
+	 * @return array{summary: string, status: string, awards: array<int, string>, progress: string, ready: bool, locked: bool}
 	 *         `summary` is the rendered award slots, and `status` the same in words. `awards` is entry ID => one of Awards::CHOICES.
 	 */
 	private function state( object $competition, array $group ): array {
@@ -250,6 +251,11 @@ class Awards_Controller {
 			}
 		}
 
+		$ready = $group['given'] >= $group['needed'];
+		if ( $ready ) {
+			$status[] = __( 'All awards given.', 'photo-competition-manager' );
+		}
+
 		return array(
 			'summary'  => $this->render_template(
 				'admin/awards/summary.php',
@@ -264,6 +270,7 @@ class Awards_Controller {
 			'status'   => $status ? implode( ', ', $status ) : __( 'No awards given.', 'photo-competition-manager' ),
 			'awards'   => $held,
 			'progress' => Awards::progress( $group ),
+			'ready'    => $ready,
 			'locked'   => is_wp_error( $can_change ),
 		);
 	}

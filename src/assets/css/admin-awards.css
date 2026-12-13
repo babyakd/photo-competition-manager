@@ -4,6 +4,28 @@
 	margin: 0 4px 6px 0;
 }
 
+/* It has all its awards. The count in its name says so without the colour. */
+.photo-comp-awards-groups .button.is-ready {
+	border-color: #007017;
+	background: #edfaef;
+	color: #007017;
+}
+
+.photo-comp-awards-groups .button-primary.is-ready,
+.photo-comp-awards-ready {
+	background: #007017;
+	color: #fff;
+}
+
+.photo-comp-awards-groups .button.is-ready::before {
+	content: "\2713\00a0";
+}
+
+.photo-comp-awards-ready {
+	padding: 3px 12px;
+	border-radius: 999px;
+}
+
 .photo-comp-awards-panel {
 	position: sticky;
 	top: 32px;

@@ -94,7 +94,10 @@ document.addEventListener( 'DOMContentLoaded', function () {
 			button.disabled = state.locked;
 		} );
 		app.querySelector( '[role="status"]' ).textContent = state.status;
-		document.querySelector( '.photo-comp-awards-groups [aria-current="page"]' ).textContent = state.progress;
+
+		const tab = document.querySelector( '.photo-comp-awards-groups [aria-current="page"]' );
+		tab.textContent = state.progress;
+		tab.classList.toggle( 'is-ready', state.ready );
 	}
 
 	/**

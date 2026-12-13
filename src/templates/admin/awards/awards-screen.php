@@ -8,7 +8,7 @@
  * one shown, or 0 when the one asked for gives none; the keys below are set
  * only when it's shown.
  * $data['tabs']: its categories and grades with images (url, label with how
- * many awards are given, active). The rest are set only when it has any.
+ * many awards are given, active, ready once it has them all). The rest are set only when it has any.
  * $data['category'] and $data['grade']: the selected one's slugs.
  * $data['summary']: the rendered award slots, and $data['status'] (string):
  * the same in words. $data['awards']: entry ID => the choice of award it holds.
@@ -60,7 +60,7 @@ if ( ! $data['tabs'] ) {
 
 echo '<p class="photo-comp-awards-groups">';
 foreach ( $data['tabs'] as $group_tab ) {
-	echo '<a href="' . esc_url( $group_tab['url'] ) . '" class="button' . ( $group_tab['active'] ? ' button-primary" aria-current="page' : '' ) . '">' . esc_html( $group_tab['label'] ) . '</a> ';
+	echo '<a href="' . esc_url( $group_tab['url'] ) . '" class="button' . ( $group_tab['ready'] ? ' is-ready' : '' ) . ( $group_tab['active'] ? ' button-primary" aria-current="page' : '' ) . '">' . esc_html( $group_tab['label'] ) . '</a> ';
 }
 echo '</p>';
 
@@ -69,7 +69,7 @@ if ( $data['regraded'] ) {
 }
 
 if ( ! $data['locked'] ) {
-	echo '<p>' . esc_html__( 'Click an award under an image to give it, and again to take it away. Images without an award have a red line around them. If another image has that award, the two swap awards, or it moves when this image has none. Click an image to see it larger. With an image selected, the keys G, S, B and H give awards too. Changes are saved straight away.', 'photo-competition-manager' ) . '</p>';
+	echo '<p>' . esc_html__( 'Click an award under an image to give it, and again to take it away. Images without an award have a red line around them. If another image has that award, the two swap awards, or it moves when this image has none. Click an image to see it larger. With an image selected, the keys G, S, B and H give awards too. Changes are saved straight away. A category and grade goes green once it has all its awards.', 'photo-competition-manager' ) . '</p>';
 }
 
 echo '<div class="photo-comp-awards-app" data-ajax-url="' . esc_url( $data['ajax_url'] ) . '" data-action="' . esc_attr( $data['ajax_action'] ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'photo_comp_awards_' . $data['competition_id'] ) ) . '" data-competition-id="' . esc_attr( (string) $data['competition_id'] ) . '" data-category="' . esc_attr( $data['category'] ) . '" data-grade="' . esc_attr( $data['grade'] ) . '" data-failed="' . esc_attr__( 'That change couldn\'t be saved. Check your connection and try again, or reload the page.', 'photo-competition-manager' ) . '">';

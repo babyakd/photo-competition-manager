@@ -42,8 +42,12 @@ foreach ( $data['slots'] as $award => $slot ) {
 echo '</ul>';
 
 echo '<p class="photo-comp-awards-progress">';
-/* translators: 1: awards given, 2: awards to give */
-echo '<span>' . esc_html( sprintf( __( '%1$d of %2$d awards given', 'photo-competition-manager' ), $data['given'], $data['needed'] ) ) . '</span>';
+if ( $data['given'] >= $data['needed'] ) {
+	echo '<span class="photo-comp-awards-ready"><span aria-hidden="true">&#10003;</span> ' . esc_html__( 'All awards given', 'photo-competition-manager' ) . '</span>';
+} else {
+	/* translators: 1: awards given, 2: awards to give */
+	echo '<span>' . esc_html( sprintf( __( '%1$d of %2$d awards given', 'photo-competition-manager' ), $data['given'], $data['needed'] ) ) . '</span>';
+}
 if ( '' === $data['locked'] ) {
 	echo ' <button type="button" class="button button-small" data-undo' . disabled( $data['can_undo'], false, false ) . '>' . esc_html__( 'Undo', 'photo-competition-manager' ) . '</button>';
 } else {

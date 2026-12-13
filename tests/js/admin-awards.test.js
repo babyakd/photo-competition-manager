@@ -40,6 +40,7 @@ function state( slots, locked = false ) {
 		status: JSON.stringify( slots ),
 		awards,
 		progress: `Colour: Beginner (${ given }/5)`,
+		ready: 5 === given,
 		locked,
 	};
 }
@@ -154,6 +155,19 @@ describe( 'giving awards', () => {
 
 		expect( pressed( document ) ).toEqual( [] );
 		expect( document.querySelector( '.photo-comp-awards-summary' ).contains( document.activeElement ) ).toBe( true );
+	} );
+
+	it( 'marks the grade as ready while it has every award', async () => {
+		renderPage( { gold: 1, silver: 2, bronze: 3, honourable_1: 4 } );
+		const ready = () => document.querySelector( '[aria-current="page"]' ).classList.contains( 'is-ready' );
+
+		give( card( 4 ), 'honourable' );
+		await last().answer( true, state( { gold: 1, silver: 2, bronze: 3, honourable_1: 4, honourable_2: 5 } ) );
+		expect( ready() ).toBe( true );
+
+		give( card( 1 ), 'gold' );
+		await last().answer( true, state( { silver: 2, bronze: 3, honourable_1: 4, honourable_2: 5 } ) );
+		expect( ready() ).toBe( false );
 	} );
 
 	it( 'locks every award button once the server says they are locked', async () => {

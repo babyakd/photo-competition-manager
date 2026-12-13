@@ -117,6 +117,23 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( 0, $this->count_matching( $undone['summary'], '//button[@data-undo][not(@disabled)]' ) );
 	}
 
+	/**
+	 * Two images can have only two awards, so two are all the grade needs.
+	 */
+	public function test_a_grade_shows_it_is_ready_once_it_has_every_award_it_can_give(): void {
+		$ready = '//a[contains(@class, "is-ready")][contains(., "Beginner")]';
+
+		$state = $this->change( 'give', $this->entries[0], array( 'award' => 'gold' ) )['data'];
+		$this->assertFalse( $state['ready'] );
+		$this->assertStringContainsString( '1 of 2 awards given', $state['summary'] );
+		$this->assertSame( 0, $this->count_matching( $this->render_page(), $ready ) );
+
+		$state = $this->change( 'give', $this->entries[1], array( 'award' => 'silver' ) )['data'];
+		$this->assertTrue( $state['ready'] );
+		$this->assertStringContainsString( 'All awards given', $state['summary'] );
+		$this->assertSame( 1, $this->count_matching( $this->render_page(), $ready ) );
+	}
+
 	public function test_a_refused_change_says_why_and_returns_the_awards_as_they_are(): void {
 		$this->change( 'give', $this->entries[0], array( 'award' => 'gold' ) );
 
