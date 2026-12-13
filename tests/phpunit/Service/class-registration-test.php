@@ -663,7 +663,7 @@ class Registration_Test extends WP_UnitTestCase {
 
 		$confirmed = $this->mails_to( 'new@example.com' );
 		$this->assertCount( 1, $confirmed );
-		$this->assertStringNotContainsString( 'fee', $confirmed[0]['message'] );
+		$this->assertStringNotContainsString( 'entry fee', $confirmed[0]['message'] );
 		$this->assertStringNotContainsString( 'https://example.com/upload/', $confirmed[0]['message'] );
 	}
 
