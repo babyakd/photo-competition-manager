@@ -194,6 +194,7 @@ class Competition_Settings {
 				'preview_duration'    => 10,
 				'voting_duration'     => 15,
 				'critique_duration'   => 0,
+				'show_authors'        => true, // Whether the score slideshow says who each image is by.
 			),
 			'email_reminders' => array(
 				'enabled'                => true,
