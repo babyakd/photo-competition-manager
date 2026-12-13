@@ -113,9 +113,9 @@ To provide photography clubs with an easy-to-use system for running periodic pho
   - The drag-and-drop uploader sends one image per request, so a batch is never bigger than a single image. If PHP still drops a request for being over `post_max_size`, both the drag-and-drop uploader and the one-at-a-time form tell the member the image is too big.
   - Optional upload password per competition; when set, members must enter it before accessing the upload form.
   - Plugin automatically resizes oversized images.
-  - Filenames automatically reformatted to:
-    **`username-categoryslug-[counter].jpg`**
-    - If another entry's image already has that name in the folder (a namesake, a reused counter, or an entry moved in from another category), a numeric suffix is added (`…-1.jpg`) so no upload or move overwrites another entry's image. The Media Library original (`…-original.jpg`) gets the same treatment in the shared month folder.
+  - The image, its thumbnail and the original are stored under random names that say nothing about the member, category or entry. The original's name isn't derived from the image's, so one doesn't lead to the other. Files uploaded before 0.7.0 keep their old names, `username-categoryslug-[counter].jpg` and `…-original.jpg`.
+  - Where admins see a file name (the Submissions screen, the results and votes CSVs, and the originals ZIP) it's **`username-categoryslug-entryID.jpg`**, for old and new entries alike. In an interclub competition the username is the club's.
+  - If a move would give an entry a name that another entry in the category has, as files from before 0.7.0 can, a numeric suffix is added (`…-1.jpg`), so no move overwrites another entry's image.
   - Members can move their entries between categories on the upload page while uploads are open. All the changes are saved together: quota is checked against where the entries end up, so two entries can swap categories, and if any move fails none of them happen.
   - An admin who opens a member's upload link from the Submissions screen can add, remove and move that member's entries after uploads close. Moves stop once either category's voting has started, or once the entry has votes, because votes are stored against the category; reset the category and clear its votes first.
   - A category that already has votes takes no new entries, whether added or moved in, because a new entry was on none of its ballots and the results would compare it with nothing. Resetting a category can keep its votes, so this holds even after a reset; reset it and clear its votes first.
@@ -137,7 +137,8 @@ Admins can upload or replace images for any member directly from the dashboard.
 - Resized entry images and thumbnails are stripped of author metadata (EXIF Artist/Copyright, IPTC byline, XMP creator) on new uploads, keeping the colour profile. Originals are untouched.
 - Each image assigned a random number (1–N) within its category for anonymized presentation.
 - Deleting a competition or a member removes their entries first: each entry's row and votes, then its image, thumbnail and original. A deleted competition's folder goes too. A file that won't delete is logged and doesn't stop the removal, but a row that won't delete stops it, and the competition or member is kept.
-- An entry's image and thumbnail URLs carry the file's modified time (`?v=`), so an entry replaced by one with the same filename shows the new image straight away. Screens show "Image unavailable" in place of an image whose file is missing, and the slideshow leaves it out.
+- An entry's image and thumbnail URLs carry the file's modified time (`?v=`), so a file that changes under the same name shows the new image straight away. Screens show "Image unavailable" in place of an image whose file is missing, and the slideshow leaves it out.
+- Originals are private attachments, so WordPress shows them only to people who can read private media (administrators and editors), in the Media Library, the REST API, searches and attachment pages. Upgrade 19 made the existing ones private. A file's own address still opens for anyone who has it.
 - Originals can be exported as a ZIP at the size they were uploaded, then discarded to save space. Discarding is refused while any of the competition's categories is accepting votes. An original WordPress won't delete is logged and keeps its place on the entry, so discarding again retries it.
 
 ### 4.4 Voting System
@@ -154,7 +155,7 @@ Admins can upload or replace images for any member directly from the dashboard.
   - Members voting one category at a time get the grid alone. "Click image to zoom" decides whether a thumbnail opens the full image in a new tab.
   - When a voter leaves with unsubmitted scores, the browser may ask them to confirm. Submitting one category still warns if another category has scores.
 - Votes stored in custom database table.
-- Images on the voting page and slideshow are served by entry ID (`/photocomp-image/<id>/`, or `?photocomp_image=<id>` on plain permalinks) for every competition, so file names, which contain member names, never reach the browser.
+- Images on the voting page and slideshow are served by entry ID (`/photocomp-image/<id>/`, or `?photocomp_image=<id>` on plain permalinks) for every competition, so file names, which contain member names for entries uploaded before 0.7.0, never reach the browser.
 
 #### External judging
 - Each competition has a "Who scores" setting: the voting password, members' voting links, or judges.
