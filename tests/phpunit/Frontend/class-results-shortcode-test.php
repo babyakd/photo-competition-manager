@@ -150,6 +150,8 @@ class Results_Shortcode_Test extends WP_UnitTestCase {
 
 	/**
 	 * An awarded image's award is beside its score, and other images show none.
+	 * The share link shows scores before results are published, but the judges
+	 * may still be changing their picks, so it shows no awards until then.
 	 */
 	public function test_an_awarded_image_shows_its_award_beside_its_score(): void {
 		$id      = (int) ( new Competitions_Repository() )->create(
@@ -179,6 +181,11 @@ class Results_Shortcode_Test extends WP_UnitTestCase {
 		foreach ( array( 'gold' => 7, 'silver' => 9, 'bronze' => 8, 'honourable_1' => 5, 'honourable_2' => 6 ) as $award => $score ) {
 			$this->assertTrue( ( new Awards() )->give( $id, 'colour', 'beginner', Awards::choice( $award ), $entries[ $score ] ) );
 		}
+		( new Competitions_Repository() )->update_share_hash( $id, 'share-hash' );
+		$_GET['share'] = 'share-hash';
+		$this->assertSame( array( '9', '8', '7', '6', '5', '4' ), $this->scores( 'awards-night' ), 'Results aren\'t published yet.' );
+		unset( $_GET['share'] );
+
 		Workflow_Fixtures::publish_results( $id );
 
 		$this->assertSame( array( '9 Silver', '8 Bronze', '7 Gold', '6 Honourable Mention', '5 Honourable Mention', '4' ), $this->scores( 'awards-night' ) );

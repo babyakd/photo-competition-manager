@@ -182,8 +182,10 @@ class Results_Shortcode {
 		$name_header   = $interclub ? __( 'Photographer — Club', 'photo-competition-manager' ) : __( 'Member', 'photo-competition-manager' );
 		$club_rankings = $interclub && ! $hide_names ? $this->ranking->rank_clubs( (int) $competition->id, $rankings ) : array();
 		$labels        = new Competition_Labels();
-		$awards        = $this->workflow->awards( $competition );
 		$award_labels  = Awards::labels();
+
+		// The share link works before results are published, when the judges may still be changing their picks.
+		$awards = $this->workflow->results_published( $competition ) ? $this->workflow->awards( $competition ) : array();
 
 		if ( $awards ) {
 			wp_enqueue_style( 'photo-competition-manager-awards', PHOTO_COMPETITION_MANAGER_URL . 'assets/css/awards.css', array(), PHOTO_COMPETITION_MANAGER_VERSION );
