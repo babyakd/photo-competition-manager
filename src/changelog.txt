@@ -12,6 +12,8 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
   * Voting Controls shows one list of steps for the whole competition instead of a tab per category: **Open Voting** opens every category with entries, **Close Voting** closes them all, and **Critique** has a critique slideshow for each category, in any order. **Reset** covers every category
   * The "voting opened" email goes out only when the first category opens
   * **Email voting links** sends each member one email with a button for each open category. The request form on the voting page no longer asks for a category, and sends links for every open category the member hasn't voted in
+* **Judged competitions**
+  * A category in a judged competition can open for voting without the preview slideshow first. Voting Controls starts at **Open Voting**, with **Play Preview (optional)** beside it. Competitions that members vote in one category at a time still need the preview
 * **Voting links**
   * Voting links work until the competition closes, or for a week when it has no close date, instead of an hour. Moving the close date moves the expiry of links that still work
   * The Voting link email has a new `{voting_links}` tag, with a button for each category. If you edited that email, its old `{voting_link}` is replaced by the new buttons when it's sent, but your saved wording isn't changed. Check it still reads well with more than one button
