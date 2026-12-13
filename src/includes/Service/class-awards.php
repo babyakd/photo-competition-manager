@@ -312,22 +312,34 @@ class Awards {
 	}
 
 	/**
-	 * Take an image's award away, on the shortlist or not.
+	 * Take an image's award away, on the shortlist or not. If it has been given
+	 * another since the caller looked, it keeps that.
 	 *
 	 * @since 0.7.0
 	 *
 	 * @param int    $competition_id Competition ID.
 	 * @param string $category       Category slug.
 	 * @param string $grade          Grade slug.
+	 * @param string $choice         The award to take away, one of CHOICES.
 	 * @param int    $entry_id       Entry ID.
 	 * @return true|WP_Error 'competition_not_found', 'unknown_award', 'no_awards', 'awards_locked' or 'awards_changed'.
 	 */
-	public function remove( int $competition_id, string $category, string $grade, int $entry_id ) {
+	public function remove( int $competition_id, string $category, string $grade, string $choice, int $entry_id ) {
 		return $this->change(
 			$competition_id,
 			$category,
 			$grade,
-			static fn( array $group ): array => in_array( $entry_id, array_merge( ...array_values( $group['holders'] ) ), true ) ? array( $entry_id => null ) : array()
+			static function ( array $group ) use ( $choice, $entry_id ) {
+				foreach ( $group['holders'] as $award => $holders ) {
+					if ( in_array( $entry_id, $holders, true ) ) {
+						return self::choice( $award ) === $choice
+							? array( $entry_id => null )
+							: new WP_Error( 'awards_changed', __( 'That image has a different award now. Check the awards and try again.', 'photo-competition-manager' ) );
+					}
+				}
+
+				return array();
+			}
 		);
 	}
 

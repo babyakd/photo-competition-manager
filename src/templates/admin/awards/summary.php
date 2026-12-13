@@ -35,7 +35,7 @@ foreach ( $data['slots'] as $award => $slot ) {
 	echo '<span class="photo-comp-awards-slot-number">' . esc_html( $image ? sprintf( __( 'Image %d', 'photo-competition-manager' ), $image['number'] ) : __( 'Empty', 'photo-competition-manager' ) ) . '</span></span>';
 	if ( $image && '' === $data['locked'] ) {
 		/* translators: 1: award, e.g. "Gold", 2: image number */
-		echo '<button type="button" class="photo-comp-awards-remove" data-remove aria-label="' . esc_attr( sprintf( __( 'Remove %1$s from image %2$d', 'photo-competition-manager' ), $slot['label'], $image['number'] ) ) . '">&times;</button>';
+		echo '<button type="button" class="photo-comp-awards-remove" data-remove="' . esc_attr( Awards::choice( $award ) ) . '" aria-label="' . esc_attr( sprintf( __( 'Remove %1$s from image %2$d', 'photo-competition-manager' ), $slot['label'], $image['number'] ) ) . '">&times;</button>';
 	}
 	echo '</li>';
 }

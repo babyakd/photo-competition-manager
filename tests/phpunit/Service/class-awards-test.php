@@ -156,9 +156,24 @@ class Awards_Test extends WP_UnitTestCase {
 		$this->give( 'silver', $other );
 		$this->enter( array( 9, 9, 9, 9, 9 ) );
 
-		$this->assertTrue( $this->awards()->remove( $this->competition_id, 'colour', 'beginner', $left ) );
+		$this->assertTrue( $this->awards()->remove( $this->competition_id, 'colour', 'beginner', 'gold', $left ) );
 
 		$this->assertSame( array( 'silver' => $other ), array_filter( $this->held() ) );
+	}
+
+	/**
+	 * The page it was asked from can be out of date: the two have swapped since.
+	 */
+	public function test_removing_an_award_the_image_no_longer_has_leaves_it_the_one_it_has_now(): void {
+		list( $first, $second ) = $this->enter( array( 9, 8 ) );
+		$this->give( 'gold', $first );
+		$this->give( 'silver', $second );
+		$this->give( 'gold', $second );
+		$swapped = $this->held();
+
+		$this->assertWPError( $this->awards()->remove( $this->competition_id, 'colour', 'beginner', 'gold', $first ) );
+
+		$this->assertSame( $swapped, $this->held() );
 	}
 
 	public function test_a_third_honourable_mention_takes_the_place_of_the_one_chosen(): void {
@@ -209,7 +224,7 @@ class Awards_Test extends WP_UnitTestCase {
 		$this->give( 'silver', $images[1] );
 		$before = $this->held();
 
-		$this->assertTrue( $change( fn( string $award, int $entry_id ) => $this->give( $award, $entry_id ), fn( int $entry_id ) => $this->awards()->remove( $this->competition_id, 'colour', 'beginner', $entry_id ), $images ) );
+		$this->assertTrue( $change( fn( string $award, int $entry_id ) => $this->give( $award, $entry_id ), fn( string $award, int $entry_id ) => $this->awards()->remove( $this->competition_id, 'colour', 'beginner', $award, $entry_id ), $images ) );
 		$this->assertNotSame( $before, $this->held() );
 
 		$this->assertTrue( $this->undo() );
@@ -226,7 +241,7 @@ class Awards_Test extends WP_UnitTestCase {
 			'replacement' => array( fn( $give, $remove, $images ) => $give( 'bronze', $images[0] ) ),
 			'transfer'    => array( fn( $give, $remove, $images ) => $give( 'gold', $images[2] ) ),
 			'swap'        => array( fn( $give, $remove, $images ) => $give( 'gold', $images[1] ) ),
-			'removal'     => array( fn( $give, $remove, $images ) => $remove( $images[0] ) ),
+			'removal'     => array( fn( $give, $remove, $images ) => $remove( 'gold', $images[0] ) ),
 		);
 	}
 
@@ -308,7 +323,7 @@ class Awards_Test extends WP_UnitTestCase {
 
 	public function test_a_competition_that_doesnt_give_awards_refuses_them(): void {
 		list( $image ) = $this->enter( array( 9 ) );
-		$this->stop_giving_awards();
+		$this->set_giving_awards( false );
 
 		$this->assertWPError( $this->give( 'gold', $image ) );
 	}
@@ -363,7 +378,7 @@ class Awards_Test extends WP_UnitTestCase {
 
 	public function test_without_awards_results_publish_as_before(): void {
 		$this->enter( array( 9 ) );
-		$this->stop_giving_awards();
+		$this->set_giving_awards( false );
 		Workflow_Fixtures::close_uploads( $this->competition_id );
 
 		$this->assertTrue( $this->workflow()->publish_results( $this->competition_id ) );
@@ -376,7 +391,7 @@ class Awards_Test extends WP_UnitTestCase {
 		Workflow_Fixtures::publish_results( $this->competition_id );
 
 		$this->assertWPError( $this->give( 'gold', $second ) );
-		$this->assertWPError( $this->awards()->remove( $this->competition_id, 'colour', 'beginner', $first ) );
+		$this->assertWPError( $this->awards()->remove( $this->competition_id, 'colour', 'beginner', 'gold', $first ) );
 		$this->assertWPError( $this->undo() );
 
 		$this->assertTrue( $this->workflow()->unpublish_results( $this->competition_id ) );
@@ -419,6 +434,27 @@ class Awards_Test extends WP_UnitTestCase {
 			),
 			array_filter( $this->held( 'advanced' ) )
 		);
+	}
+
+	/**
+	 * Turning Give awards off is a way past the awards publishing asks for.
+	 */
+	public function test_a_grade_corrected_after_publishing_with_give_awards_off_opens_once_its_back_on(): void {
+		list( $moved, $stayed ) = $this->enter( array( 9, 8 ) );
+		list( $first )          = $this->enter( array( 8 ), 'advanced' );
+		$this->give( 'gold', $moved );
+		$this->give( 'gold', $first, 'advanced' );
+		$this->set_giving_awards( false );
+		Workflow_Fixtures::publish_results( $this->competition_id );
+		$this->set_giving_awards( true );
+		( new Competitions_Repository() )->update( $this->competition_id, array( 'close_date' => '2020-02-01 00:00:00' ) );
+		$this->assertWPError( $this->give( 'gold', $stayed ), 'Nothing has been corrected yet.' );
+
+		$ranking = new Results_Ranking( new Images_Repository(), new Votes_Repository(), new Members_Repository() );
+		$ranking->correct_grades( $this->competition(), array( $this->member_of( $moved ) => 'advanced' ) );
+
+		$this->assertTrue( $this->give( 'gold', $first, 'advanced' ) );
+		$this->assertTrue( $this->give( 'gold', $stayed ) );
 	}
 
 	public function test_a_grade_corrected_while_results_are_hidden_has_to_be_settled_before_publishing_again(): void {
@@ -478,12 +514,14 @@ class Awards_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Turn the competition's Give awards off.
+	 * Turn the competition's Give awards on or off.
+	 *
+	 * @param bool $give Whether it gives awards.
 	 */
-	private function stop_giving_awards(): void {
+	private function set_giving_awards( bool $give ): void {
 		$settings = json_decode( $this->competition()->settings, true );
 
-		$settings['voting']['give_awards'] = false;
+		$settings['voting']['give_awards'] = $give;
 		( new Competitions_Repository() )->update( $this->competition_id, array( 'settings' => $settings ) );
 	}
 

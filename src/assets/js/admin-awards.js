@@ -21,7 +21,7 @@ document.addEventListener( 'DOMContentLoaded', function () {
 	const chooser = app.querySelector( '.photo-comp-awards-chooser' );
 	const images = Array.from( app.querySelectorAll( 'button.photo-comp-awards-open' ) );
 
-	// Clicks to save, the first of them being saved now. A click is { entry, award }, { remove } or { undo }.
+	// Clicks to save, the first of them being saved now. A click is { entry, award }, { holder, remove } or { undo }.
 	let clicks = [];
 	let previewed = 0;
 
@@ -107,8 +107,11 @@ document.addEventListener( 'DOMContentLoaded', function () {
 		if ( click.undo ) {
 			return { change: 'undo' };
 		}
-		if ( click.remove || heldAwards()[ click.entry ] === click.award ) {
-			return { change: 'remove', entry_id: click.remove || click.entry };
+		if ( click.remove ) {
+			return { change: 'remove', award: click.remove, entry_id: click.holder };
+		}
+		if ( heldAwards()[ click.entry ] === click.award ) {
+			return { change: 'remove', award: click.award, entry_id: click.entry };
 		}
 
 		const fields = { change: 'give', award: click.award, entry_id: click.entry };
@@ -166,8 +169,9 @@ document.addEventListener( 'DOMContentLoaded', function () {
 	}
 
 	function add( click ) {
-		// The second click of a double click.
-		if ( click.entry && clicks.some( ( other ) => other.entry === click.entry && other.award === click.award ) ) {
+		// The second click of a double click. The same click after a different one is meant.
+		const last = clicks[ clicks.length - 1 ];
+		if ( last && [ 'entry', 'award', 'holder', 'remove', 'undo' ].every( ( key ) => last[ key ] === click[ key ] ) ) {
 			return;
 		}
 
@@ -256,7 +260,7 @@ document.addEventListener( 'DOMContentLoaded', function () {
 		if ( button.dataset.award ) {
 			add( { entry: button.closest( '[data-entry]' ).dataset.entry, award: button.dataset.award } );
 		} else if ( 'remove' in button.dataset ) {
-			add( { remove: button.closest( '[data-holder]' ).dataset.holder } );
+			add( { holder: button.closest( '[data-holder]' ).dataset.holder, remove: button.dataset.remove } );
 		} else if ( 'undo' in button.dataset ) {
 			add( { undo: true } );
 		} else if ( 'close' in button.dataset ) {

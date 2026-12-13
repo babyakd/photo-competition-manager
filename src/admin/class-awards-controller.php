@@ -119,14 +119,15 @@ class Awards_Controller {
 
 		$category = sanitize_text_field( $this->get_post_string( 'category' ) );
 		$grade    = sanitize_text_field( $this->get_post_string( 'grade' ) );
+		$award    = sanitize_key( $this->get_post_string( 'award' ) );
 		$entry_id = absint( $this->get_post_string( 'entry_id' ) );
 
 		switch ( $this->get_post_string( 'change' ) ) {
 			case 'give':
-				$result = $this->awards->give( $competition_id, $category, $grade, sanitize_key( $this->get_post_string( 'award' ) ), $entry_id, absint( $this->get_post_string( 'replaced_id' ) ) );
+				$result = $this->awards->give( $competition_id, $category, $grade, $award, $entry_id, absint( $this->get_post_string( 'replaced_id' ) ) );
 				break;
 			case 'remove':
-				$result = $this->awards->remove( $competition_id, $category, $grade, $entry_id );
+				$result = $this->awards->remove( $competition_id, $category, $grade, $award, $entry_id );
 				break;
 			case 'undo':
 				$result = $this->awards->undo( $competition_id, $category, $grade );

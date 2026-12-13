@@ -34,7 +34,7 @@ function state( slots, locked = false ) {
 	return {
 		summary: `<ul>${ SLOTS.map( ( slot ) =>
 			slots[ slot ]
-				? `<li data-slot="${ slot }" data-holder="${ slots[ slot ] }"><span class="photo-comp-awards-slot-number">Image ${ slots[ slot ] }</span><button type="button" data-remove>x</button></li>`
+				? `<li data-slot="${ slot }" data-holder="${ slots[ slot ] }"><span class="photo-comp-awards-slot-number">Image ${ slots[ slot ] }</span><button type="button" data-remove="${ awards[ slots[ slot ] ] }">x</button></li>`
 				: `<li data-slot="${ slot }"><span>Empty</span></li>`
 		).join( '' ) }</ul><button type="button" data-undo${ given ? '' : ' disabled' }>Undo</button>`,
 		status: JSON.stringify( slots ),
@@ -129,7 +129,7 @@ describe( 'giving awards', () => {
 		document.querySelector( '[data-slot="silver"] [data-remove]' ).click();
 		await last().answer( true, state( {} ) );
 
-		expect( sent() ).toEqual( [ [ 'remove', '1' ], [ 'remove', '2' ] ] );
+		expect( sent() ).toEqual( [ [ 'remove', 'gold', '1' ], [ 'remove', 'silver', '2' ] ] );
 		expect( pressed( document ) ).toEqual( [] );
 	} );
 
@@ -223,12 +223,37 @@ describe( 'clicks faster than they are saved', () => {
 		expect( last().sent ).toEqual( [ 'give', 'gold', '1' ] );
 	} );
 
-	it( 'takes a double click as one', async () => {
+	it( 'gives an award back to the first image when it is clicked again last', async () => {
 		renderPage();
 
 		give( card( 1 ), 'gold' );
+		give( card( 2 ), 'gold' );
 		give( card( 1 ), 'gold' );
 		await last().answer( true, state( { gold: 1 } ) );
+		await last().answer( true, state( { gold: 2 } ) );
+
+		expect( sent() ).toEqual( [ [ 'give', 'gold', '1' ], [ 'give', 'gold', '2' ], [ 'give', 'gold', '1' ] ] );
+	} );
+
+	it( 'removes the award its button named, though the image is about to swap it', async () => {
+		renderPage( { gold: 1, silver: 2 } );
+
+		give( card( 2 ), 'gold' );
+		document.querySelector( '[data-slot="gold"] [data-remove]' ).click();
+		await last().answer( true, state( { gold: 2, silver: 1 } ) );
+
+		expect( last().sent ).toEqual( [ 'remove', 'gold', '1' ] );
+	} );
+
+	it.each( [
+		[ 'an award', () => give( card( 2 ), 'gold' ) ],
+		[ 'Undo', () => document.querySelector( '[data-undo]' ).click() ],
+	] )( 'takes a double click on %s as one', async ( name, click ) => {
+		renderPage( { gold: 1 } );
+
+		click();
+		click();
+		await last().answer( true, state( { gold: 2 } ) );
 
 		expect( requests ).toHaveLength( 1 );
 	} );

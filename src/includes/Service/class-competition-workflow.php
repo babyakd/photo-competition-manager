@@ -738,8 +738,9 @@ class Competition_Workflow {
 			return $allowed;
 		}
 
-		// Publishing locks the awards, so a grade corrected later is told by comparing with these.
-		$grades = true === $this->can_change_awards( $competition ) ? ( new Awards( $this->ranking(), $this ) )->grades( $competition ) : null;
+		// Publishing locks the awards, even while Give awards is off, so a grade corrected later is told by comparing with these.
+		$state  = $this->state( $competition );
+		$grades = $state['awards'] && ! $state['awards_locked'] ? ( new Awards( $this->ranking(), $this ) )->grades( $competition ) : null;
 
 		$recorded = $this->ranking()->record( $competition );
 

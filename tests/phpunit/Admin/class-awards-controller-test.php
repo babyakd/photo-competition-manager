@@ -108,7 +108,7 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( 0, $this->count_matching( $this->render_page(), '//button[@data-undo][not(@disabled)]' ) );
 		$this->change( 'give', $this->entries[1], array( 'award' => 'gold' ) );
 
-		$removed = $this->change( 'remove', $this->entries[1] )['data'];
+		$removed = $this->change( 'remove', $this->entries[1], array( 'award' => 'gold' ) )['data'];
 		$this->assertSame( array(), $removed['awards'] );
 		$this->assertSame( 1, $this->count_matching( $removed['summary'], '//button[@data-undo][not(@disabled)]' ) );
 
@@ -138,9 +138,9 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 
 		$html = $this->render_page();
 		$this->assertSame( 0, $this->count_matching( $html, $this->card( $this->entries[1] ) ), 'It is off the shortlist.' );
-		$this->assertSame( 1, $this->count_matching( $html, $this->slot( 'gold', $this->entries[1] ) . '//button[@data-remove]' ) );
+		$this->assertSame( 1, $this->count_matching( $html, $this->slot( 'gold', $this->entries[1] ) . '//button[@data-remove="gold"]' ) );
 
-		$this->change( 'remove', $this->entries[1] );
+		$this->change( 'remove', $this->entries[1], array( 'award' => 'gold' ) );
 		$this->assertSame( 0, $this->count_matching( $this->render_page(), self::SLOT . '[@data-holder]' ) );
 	}
 
@@ -175,7 +175,7 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( 0, $this->count_matching( $html, self::CAN_CHANGE ) );
 		$this->assertStringContainsString( 'Results have been published', $html );
 
-		$refused = $this->change( 'remove', $this->entries[0] );
+		$refused = $this->change( 'remove', $this->entries[0], array( 'award' => 'gold' ) );
 		$this->assertFalse( $refused['success'] );
 		$this->assertTrue( $refused['data']['locked'] );
 	}
