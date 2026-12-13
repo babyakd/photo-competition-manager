@@ -9,6 +9,7 @@ namespace PhotoCompetitionManager\Tests\Service;
 
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Images_Repository;
+use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Service\Awards;
 use PhotoCompetitionManager\Service\Competition_Workflow;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
@@ -158,6 +159,34 @@ class Awards_Test extends WP_UnitTestCase {
 
 		// With two images, two awards are all it can give, whichever they are.
 		$this->give( 'honourable_1', $advanced[1], 'advanced' );
+		$this->assertTrue( $this->workflow()->publish_results( $this->competition_id ) );
+	}
+
+	/**
+	 * Until results are recorded an entry is judged in its member's current
+	 * grade, so correcting a wrong one can bring an award that grade has given.
+	 */
+	public function test_a_corrected_grade_that_brings_a_second_gold_has_to_be_settled_before_publishing(): void {
+		list( $moved )          = $this->enter( array( 9 ) );
+		list( $first, $second ) = $this->enter( array( 8, 7 ), 'advanced' );
+		$this->give( 'gold', $moved );
+		$this->give( 'gold', $first, 'advanced' );
+		$this->give( 'silver', $second, 'advanced' );
+		Workflow_Fixtures::close_uploads( $this->competition_id );
+
+		$member_id = (int) ( new Images_Repository() )->find( $moved )->member_id;
+		( new Members_Repository() )->update( $member_id, array( 'grade' => 'advanced' ) );
+
+		$refused = $this->workflow()->publish_results( $this->competition_id );
+		$this->assertWPError( $refused );
+		$this->assertStringContainsString( 'Colour: Advanced (1/3)', $refused->get_error_message() );
+		$this->assertNull( $this->held( 'advanced' )['gold'], 'Neither image has it until it is given again.' );
+
+		$this->assertTrue( $this->give( 'gold', $first, 'advanced' ) );
+		$this->assertSame( $first, $this->held( 'advanced' )['gold'] );
+		$this->assertArrayNotHasKey( $moved, $this->workflow()->awards( $this->competition() ), 'The other image has lost it.' );
+
+		$this->give( 'bronze', $moved, 'advanced' );
 		$this->assertTrue( $this->workflow()->publish_results( $this->competition_id ) );
 	}
 

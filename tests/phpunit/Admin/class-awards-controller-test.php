@@ -87,6 +87,23 @@ class Awards_Controller_Test extends Admin_Controller_Test_Case {
 		$this->assertSame( 0, $this->count_matching( $this->render_page(), '//button[@data-filled="1"]' ) );
 	}
 
+	/**
+	 * Scores can change after awards are given, as when a category is voted on again.
+	 */
+	public function test_an_awarded_image_that_has_left_the_shortlist_keeps_its_slot_until_emptied(): void {
+		$this->post_award( 'gold', $this->entries[1] );
+		for ( $n = 1; $n <= 4; $n++ ) {
+			Entry_Fixtures::insert_scored_entry( $this->competition_id, 'colour', 'Late Scorer ' . $n, 'beginner', array( 9 ) );
+		}
+
+		$html = $this->render_page();
+		$this->assertSame( 0, $this->count_matching( $html, '//input[@name="entry_id"][@value="' . $this->entries[1] . '"]' ), 'It is off the shortlist.' );
+		$this->assertSame( 1, $this->count_matching( $html, '//button[@value="gold"][@data-filled="1"][contains(., "6")]' ) );
+
+		$this->post_award( 'gold', null );
+		$this->assertSame( 0, $this->count_matching( $this->render_page(), '//button[@data-filled="1"]' ) );
+	}
+
 	public function test_an_award_without_a_valid_nonce_isnt_given(): void {
 		$this->set_post( $this->award_fields( 'gold', $this->entries[0] ) );
 

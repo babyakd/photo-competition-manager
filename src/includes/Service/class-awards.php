@@ -96,9 +96,10 @@ class Awards {
 	 *
 	 * @param object $competition   Competition row.
 	 * @param string $only_category Slug of the only category wanted, or '' for them all.
-	 * @return array<int, array{category: string, grade: string, label: string, shortlist: array<int, array<string, mixed>>, awards: array<string, array<string, mixed>|null>, given: int, needed: int}>
+	 * @return array<int, array{category: string, grade: string, label: string, shortlist: array<int, array<string, mixed>>, awards: array<string, array<string, mixed>|null>, holders: array<string, int[]>, given: int, needed: int}>
 	 *         The shortlist, and each award's holder or null, are entries as Results_Ranking::rank_category() gives them,
-	 *         each with the `award` it holds, or ''.
+	 *         each with the `award` it holds, or ''. Correcting a member's grade can bring in an award the grade has
+	 *         already given: `holders` has every entry ID with each award, and one that two entries hold counts as not given.
 	 *         It's complete once `given` reaches `needed`: every award, or one per image when it has fewer.
 	 */
 	public function groups( object $competition, string $only_category = '' ): array {
@@ -117,12 +118,14 @@ class Awards {
 					continue;
 				}
 
-				$awards = array_fill_keys( self::AWARDS, null );
+				$awards  = array_fill_keys( self::AWARDS, null );
+				$holders = array_fill_keys( self::AWARDS, array() );
 				foreach ( $entries as $index => $entry ) {
 					$entry['award']    = $given[ (int) $entry['image']->id ] ?? '';
 					$entries[ $index ] = $entry;
 					if ( '' !== $entry['award'] ) {
-						$awards[ $entry['award'] ] = $entry;
+						$holders[ $entry['award'] ][] = (int) $entry['image']->id;
+						$awards[ $entry['award'] ]    = 1 === count( $holders[ $entry['award'] ] ) ? $entry : null;
 					}
 				}
 
@@ -133,6 +136,7 @@ class Awards {
 					'label'     => sprintf( __( '%1$s: %2$s', 'photo-competition-manager' ), $category['label'], $grade['label'] ),
 					'shortlist' => self::shortlist( $entries ),
 					'awards'    => $awards,
+					'holders'   => $holders,
 					'given'     => count( array_filter( $awards ) ),
 					'needed'    => min( count( self::AWARDS ), count( $entries ) ),
 				);
@@ -220,11 +224,7 @@ class Awards {
 			return new WP_Error( 'unknown_award', __( 'There\'s no such award to give. Reload the Awards page.', 'photo-competition-manager' ) );
 		}
 
-		$changes = array();
-		if ( $group['awards'][ $award ] ) {
-			$changes[ (int) $group['awards'][ $award ]['image']->id ] = null;
-		}
-
+		$changes = array_fill_keys( $group['holders'][ $award ], null );
 		if ( $entry_id ) {
 			$shortlisted = array_map( static fn( array $entry ): int => (int) $entry['image']->id, $group['shortlist'] );
 			if ( ! in_array( $entry_id, $shortlisted, true ) ) {
