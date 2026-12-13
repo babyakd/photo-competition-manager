@@ -82,6 +82,8 @@ import { countScores, getScore, setScore } from './ballot-scores';
 		const score = make('div', 'voting-gallery-score');
 		let current = 0;
 		let touch = null;
+		// Whether the picker was last used with a mouse or finger, not the keyboard.
+		let pointed = false;
 
 		title.id = `voting-gallery-title-${number}`;
 		dialog.setAttribute('aria-labelledby', title.id);
@@ -123,10 +125,13 @@ import { countScores, getScore, setScore } from './ballot-scores';
 			stage.replaceChildren(image);
 			title.textContent = image.alt;
 
-			// Someone scoring from the keyboard stays in the picker from one image to the next.
+			// Someone scoring from the keyboard stays in the picker from one image to the next. For anyone
+			// else the browser's ring around the first score would make it look picked.
 			const inPicker = score.contains(document.activeElement);
 			score.replaceChildren(copyPicker(gridPicker()));
-			if (inPicker) {
+			if (inPicker && pointed) {
+				dialog.focus();
+			} else if (inPicker) {
 				(score.querySelector('input:checked') || score.querySelector('input, select')).focus();
 			}
 			updateCount();
@@ -155,6 +160,15 @@ import { countScores, getScore, setScore } from './ballot-scores';
 			// The form's own counter and submit button listen for this on the grid's controls.
 			gridPicker().querySelector('input:checked, select').dispatchEvent(new Event('change', { bubbles: true }));
 			updateCount();
+		});
+
+		score.addEventListener('pointerdown', () => {
+			pointed = true;
+		});
+		score.addEventListener('keydown', (e) => {
+			if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') {
+				pointed = false;
+			}
 		});
 
 		// Left and right move between images even in the picker, where they'd change the score. Up and down still do.

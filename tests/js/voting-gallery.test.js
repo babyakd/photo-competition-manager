@@ -258,6 +258,24 @@ describe( 'voting gallery', () => {
 			expect( document.activeElement.value ).toBe( '8' );
 			expect( picked( item( 1 ) ) ).toBe( '9' );
 		} );
+
+		// The browser rings whatever has the focus, so the next image's first score looked picked.
+		it( 'leaves the next picker alone after a score is clicked, until a key is used in it', () => {
+			renderPage( [ [ 1, 2, 3 ] ], picker );
+			thumbnail( 1 ).click();
+			const control = () => view().querySelector( 'input, select' );
+			control().dispatchEvent( new Event( 'pointerdown', { bubbles: true } ) );
+			control().focus();
+
+			press( 'ArrowRight', control() );
+			expect( document.activeElement ).toBe( view() );
+
+			control().focus();
+			press( 'ArrowDown', control() );
+			press( 'ArrowRight', control() );
+			expect( shown().src ).toBe( 'https://example.org/full/3' );
+			expect( document.activeElement ).toBe( control() );
+		} );
 	} );
 
 	it( 'labels the full-screen picker without repeating an ID from the grid', () => {

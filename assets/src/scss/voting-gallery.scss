@@ -80,6 +80,13 @@ html:has(.voting-gallery-view[open]) {
 		color: #333;
 	}
 
+	// Solid, so the picked score can't be confused with the ring around the one that has the keyboard's focus.
+	.vote-selector-buttons .vote-option input[type="radio"]:checked + label {
+		border-color: #2271b1;
+		background: #2271b1;
+		color: #fff;
+	}
+
 	input[type="radio"]:focus-visible + label {
 		outline: 3px solid #72aee6;
 	}
