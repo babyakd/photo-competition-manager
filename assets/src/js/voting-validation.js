@@ -4,7 +4,7 @@
  * Ensures all images have received a vote before allowing form submission.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { getScore } from './ballot-scores';
+import { countScores, getScore } from './ballot-scores';
 
 (function () {
 	'use strict';
@@ -23,6 +23,28 @@ import { getScore } from './ballot-scores';
 		return p;
 	}
 
+	let submission = null;
+
+	/**
+	 * Ask before losing scores, except for the ballot being submitted.
+	 *
+	 * @param {BeforeUnloadEvent} event The browser's navigation event.
+	 */
+	function warnBeforeLosingScores(event) {
+		const submitting = submission && !submission.defaultPrevented ? submission.target : null;
+		// If the voter stays, the next attempt to leave must count this ballot too.
+		submission = null;
+
+		const ballots = document.querySelectorAll('.voting-form');
+		for (const form of ballots) {
+			if (form !== submitting && countScores(form).scored > 0) {
+				event.preventDefault();
+				event.returnValue = true;
+				return;
+			}
+		}
+	}
+
 	/**
 	 * Initialize voting form validation.
 	 */
@@ -32,6 +54,8 @@ import { getScore } from './ballot-scores';
 		if (votingForms.length === 0) {
 			return;
 		}
+
+		window.addEventListener('beforeunload', warnBeforeLosingScores);
 
 		votingForms.forEach((form) => {
 			// Track vote changes to provide real-time feedback
@@ -67,6 +91,7 @@ import { getScore } from './ballot-scores';
 						showValidationError(e.target);
 						return false;
 					}
+					submission = e;
 				}
 			},
 			true
