@@ -99,6 +99,13 @@ class Activator {
 			self::name_email_jobs_by_kind();
 		}
 
+		// The originals ZIP is now built outside uploads. One a cancelled
+		// download left there could be downloaded by anyone who guessed its
+		// name. Deleting is safe to repeat.
+		if ( $installed < 17 ) {
+			Uninstaller::delete_old_export_zips();
+		}
+
 		// Leave the version alone on failure so the step runs again on the next request.
 		if ( $installed < 1 && false === ( new Members_Repository() )->mark_inactive_emails() ) {
 			return;

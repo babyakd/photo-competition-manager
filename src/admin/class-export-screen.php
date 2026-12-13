@@ -545,7 +545,7 @@ class Export_Screen {
 	 *
 	 * @since 0.4.0
 	 *
-	 * @param int                $competition_id Competition ID, for the ZIP's name.
+	 * @param int                $competition_id Competition ID, which starts the temporary file's name.
 	 * @param array<int, string> $originals      Original file paths, from Entries::originals().
 	 * @return string|WP_Error Path of the ZIP file, deleted when the request ends.
 	 */

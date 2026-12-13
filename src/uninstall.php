@@ -43,8 +43,7 @@ function photo_competition_manager_uninstall() {
 	photo_competition_manager_delete_upload_directories();
 
 	// Delete ZIPs that cancelled originals downloads left in uploads before 0.7.0.
-	require_once __DIR__ . '/includes/Install/class-uninstaller.php';
-	\PhotoCompetitionManager\Install\Uninstaller::delete_old_export_zips();
+	photo_competition_manager_delete_old_export_zips();
 
 	// Drop all custom database tables.
 	photo_competition_manager_drop_tables();
@@ -191,6 +190,17 @@ function photo_competition_manager_delete_options() {
 	require_once __DIR__ . '/includes/Install/class-uninstaller.php';
 
 	\PhotoCompetitionManager\Install\Uninstaller::delete_data();
+}
+
+/**
+ * Delete the folder in uploads where versions before 0.7.0 built the originals ZIP.
+ *
+ * @return void
+ */
+function photo_competition_manager_delete_old_export_zips() {
+	require_once __DIR__ . '/includes/Install/class-uninstaller.php';
+
+	\PhotoCompetitionManager\Install\Uninstaller::delete_old_export_zips();
 }
 
 // Execute the uninstall.

@@ -233,7 +233,7 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 		$zip->close();
 	}
 
-	public function test_the_originals_zip_is_built_where_the_site_cant_serve_it_under_a_name_no_one_can_guess(): void {
+	public function test_each_originals_zip_is_a_new_file_outside_uploads_where_the_site_cant_serve_it(): void {
 		$this->competition_id = $this->create_competition();
 		$originals            = array( 11 => $this->original_in( '2026/09', 'jane-doe-colour-original.jpg' ) );
 		$screen               = new Export_Screen();
@@ -320,8 +320,7 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 		Workflow_Fixtures::set_stage( $this->competition_id, 'colour', Competition_Workflow::STAGE_VOTING );
 
 		// Building the ZIP is too late: the download would start and the refusal couldn't be shown.
-		$zips = get_temp_dir() . 'originals-export-comp*';
-		$this->assertSame( array(), glob( $zips ) );
+		$temp_files = scandir( get_temp_dir() );
 
 		$this->set_post(
 			array(
@@ -339,7 +338,7 @@ class Export_Screen_Test extends Admin_Controller_Test_Case {
 			$this->assertStringContainsString( 'accepting votes', $e->getMessage() );
 		}
 
-		$this->assertSame( array(), glob( $zips ), 'The ZIP was built before the refusal.' );
+		$this->assertSame( $temp_files, scandir( get_temp_dir() ), 'The ZIP was built before the refusal.' );
 		$this->assertFileExists( $original );
 	}
 
