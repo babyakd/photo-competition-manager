@@ -229,16 +229,15 @@ class Entries {
 			return $directory;
 		}
 
-		// The counter is only in the name when a member may enter more than one image in the category.
+		// The counter is only in the title when a member may enter more than one image in the category.
 		$counter  = $quota > 1 ? $current_count + 1 : 0;
 		$username = sanitize_title( $member->name );
-		$filename = $username . '-' . sanitize_title( $category ) . ( $counter > 0 ? '-' . $counter : '' ) . '.jpg';
 		$title    = $competition->slug . ' - ' . $category . ' - ' . $username . ( $counter > 0 ? ' #' . $counter : '' );
 
 		$result = $this->image_processor->process(
 			$file,
 			$directory,
-			$filename,
+			Image_Processor::random_filename(),
 			$title,
 			// Uninstall finds the plugin's originals by this meta.
 			array(
@@ -791,21 +790,48 @@ class Entries {
 	}
 
 	/**
+	 * The name admins see for an entry's file: its member, category and ID.
+	 *
+	 * Stored files have random names, or for entries from before 0.7.0 a name that two entries can
+	 * share. The entry's ID keeps this one unique.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param object      $entry  Entry record.
+	 * @param object|null $member The entry's member, or null when they no longer exist.
+	 * @return string
+	 */
+	public static function readable_filename( object $entry, ?object $member ): string {
+		$parts = array( sanitize_title( (string) ( $member->name ?? '' ) ), sanitize_title( $entry->category ), (int) $entry->id );
+
+		return sanitize_file_name( implode( '-', array_filter( $parts ) ) . '.jpg' );
+	}
+
+	/**
 	 * A competition's originals that are on disk, at the size they were uploaded.
 	 *
 	 * @since 0.4.0
+	 * @since 0.7.0 Gives each original's readable name with its path.
 	 *
 	 * @param int $competition_id Competition ID.
-	 * @return array<int, string> Full-size file path, keyed by attachment ID.
+	 * @return array<int, array{path: string, name: string}> Full-size file path and readable_filename(), keyed by attachment ID.
 	 */
 	public function originals( int $competition_id ): array {
+		$entries   = array_filter(
+			$this->images_repo->find_uploads( $competition_id ),
+			static fn( object $entry ): bool => (int) $entry->original_attachment_id > 0
+		);
+		$members   = $this->members_repo->find_many( array_column( $entries, 'member_id' ) );
 		$originals = array();
 
-		foreach ( $this->images_repo->get_original_attachment_ids( $competition_id ) as $attachment_id ) {
+		foreach ( $entries as $entry ) {
 			// WordPress keeps a 2560px -scaled copy of a larger upload as the attached file.
-			$path = wp_get_original_image_path( $attachment_id );
+			$path = wp_get_original_image_path( (int) $entry->original_attachment_id );
 			if ( $path && file_exists( $path ) ) {
-				$originals[ $attachment_id ] = $path;
+				$originals[ (int) $entry->original_attachment_id ] = array(
+					'path' => $path,
+					'name' => self::readable_filename( $entry, $members[ (int) $entry->member_id ] ?? null ),
+				);
 			}
 		}
 

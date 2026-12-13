@@ -153,6 +153,7 @@ class Image_Processor {
 	 * Process and store uploaded image.
 	 *
 	 * Saves the original to the media library, then a resized copy and its thumbnail in the directory given.
+	 * The original is private and gets a random name of its own, so the resized copy's name doesn't lead to it.
 	 *
 	 * This doesn't validate the file. Call validate() first, before creating the directory: the
 	 * upload's MIME type, extension and size checks depend on it. The Entries module does both.
@@ -171,7 +172,7 @@ class Image_Processor {
 	 */
 	public function process( array $file, string $directory, string $filename, string $title, array $meta, array $constraints ) {
 		// Save original to media library first.
-		$attachment_id = $this->save_original_to_media_library( $file, $filename, $title, $meta, $constraints );
+		$attachment_id = $this->save_original_to_media_library( $file, $title, $meta, $constraints );
 		if ( is_wp_error( $attachment_id ) ) {
 			return $attachment_id;
 		}
@@ -234,16 +235,26 @@ class Image_Processor {
 	}
 
 	/**
+	 * A file name that can't be guessed and says nothing about the entry.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @return string
+	 */
+	public static function random_filename(): string {
+		return bin2hex( random_bytes( 16 ) ) . '.jpg';
+	}
+
+	/**
 	 * Save original image to WordPress media library.
 	 *
 	 * @param array<string, mixed> $file        Uploaded file array from $_FILES.
-	 * @param string               $filename    Name of the resized image; the original is named after it.
 	 * @param string               $title       Attachment title.
 	 * @param array<string, mixed> $meta        Post meta for the attachment.
 	 * @param array<string, mixed> $constraints Upload constraints from settings.
 	 * @return int|WP_Error Attachment ID on success, WP_Error on failure.
 	 */
-	private function save_original_to_media_library( array $file, string $filename, string $title, array $meta, array $constraints ) {
+	private function save_original_to_media_library( array $file, string $title, array $meta, array $constraints ) {
 		if ( ! function_exists( 'wp_crop_image' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/image.php';
 		}
@@ -278,11 +289,8 @@ class Image_Processor {
 		// Set quality.
 		$image->set_quality( $quality );
 
-		$original_filename = pathinfo( $filename, PATHINFO_FILENAME ) . '-original.jpg';
-
-		// The month folder is shared by every competition, so take a name no other original has.
 		$upload_dir = wp_upload_dir();
-		$temp_file  = trailingslashit( $upload_dir['path'] ) . wp_unique_filename( $upload_dir['path'], $original_filename );
+		$temp_file  = trailingslashit( $upload_dir['path'] ) . wp_unique_filename( $upload_dir['path'], self::random_filename() );
 
 		// Save the processed original to temp location.
 		$saved = $image->save( $temp_file );
@@ -295,7 +303,8 @@ class Image_Processor {
 			'post_mime_type' => 'image/jpeg',
 			'post_title'     => $title,
 			'post_content'   => '',
-			'post_status'    => 'inherit',
+			// WordPress lists an unattached 'inherit' attachment to anyone.
+			'post_status'    => 'private',
 			'meta_input'     => $meta,
 		);
 
