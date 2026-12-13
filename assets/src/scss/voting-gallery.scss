@@ -75,6 +75,11 @@ html:has(.voting-gallery-view[open]) {
 		color: #333;
 	}
 
+	// So has the dropdown, and a theme may make it take the view's white text.
+	.vote-selector select {
+		color: #333;
+	}
+
 	input[type="radio"]:focus-visible + label {
 		outline: 3px solid #72aee6;
 	}
@@ -103,12 +108,15 @@ html:has(.voting-gallery-view[open]) {
 	height: 100%;
 }
 
+// Themes often size every image in a post, e.g. `.entry-content img { max-width: 100%; height: auto }`,
+// which would make a tall image run off the screen.
 .voting-gallery-image {
 	display: block;
-	width: 100%;
-	max-width: none;
-	height: 100%;
-	object-fit: contain;
+	width: 100% !important;
+	max-width: none !important;
+	height: 100% !important;
+	max-height: none !important;
+	object-fit: contain !important;
 }
 
 .voting-gallery-previous {
