@@ -22,7 +22,7 @@ The full history of Photo Competition Manager releases. readme.txt carries the l
   * Judges, and members when several categories take votes at once, can select an image on the voting page to see it full screen and score it there. They move to the previous or next image in the category with the buttons, the left and right arrow keys or a swipe. **Click image to zoom** no longer affects these voters. Members voting in one category at a time see the same page as before
 * **Score slideshow**
   * Once every category is done, **Show scores** on Voting Controls plays every image in the competition with its total score, category by category and grade by grade, over and over until you press Escape. It doesn't show positions
-  * Each image also shows the member's name, or only the club's in an interclub competition. To leave names off, untick **Show authors on the score slideshow** on the competition's Settings tab. It's on by default, for existing competitions too
+  * In an interclub competition each image also shows its club, never the photographer. Other competitions show no names
 * **Voting links**
   * Voting links work until the competition closes, or for a week when it has no close date, instead of an hour. Moving the close date moves the expiry of links that still work
   * The Voting link email has a new `{voting_links}` tag, with a button for each category. If you edited that email, its old `{voting_link}` is replaced by the new buttons when it's sent, but your saved wording isn't changed. Check it still reads well with more than one button
