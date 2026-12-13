@@ -56,10 +56,9 @@ class Workflow_Fixtures {
 		);
 
 		$competition = ( new Competitions_Repository() )->find( $competition_id );
-		$skipped     = $competition ? $workflow->skipped_stages( $competition ) : array();
 
 		foreach ( $night as $next ) {
-			if ( in_array( $next, $skipped, true ) ) {
+			if ( $competition && $workflow->skips_stage( $competition, $next ) ) {
 				// A stage the competition skips isn't reached; the one after it is.
 				if ( $next === $stage ) {
 					return;

@@ -1094,7 +1094,7 @@ class Voting_Controller {
 		$comp_id        = (int) $competition->id;
 
 		// Without a preview step, a category starts at Open Voting.
-		$skips_preview = in_array( Competition_Workflow::STAGE_PREVIEWED, $this->workflow->skipped_stages( $competition ), true );
+		$skips_preview = $this->workflow->skips_stage( $competition, Competition_Workflow::STAGE_PREVIEWED );
 		if ( $skips_preview ) {
 			$current_step = max( 2, $current_step );
 		}
@@ -1209,8 +1209,10 @@ class Voting_Controller {
 			),
 		);
 
+		// The preview moves beside Open Voting, which takes its duration.
 		if ( $skips_preview ) {
 			unset( $steps[1] );
+			$steps[2]['duration'] = $preview_duration;
 		}
 
 		return $this->render_template(
@@ -1241,7 +1243,6 @@ class Voting_Controller {
 					)
 					: '',
 				'steps'            => $steps,
-				'preview_duration' => $skips_preview ? $preview_duration : null,
 			)
 		);
 	}
