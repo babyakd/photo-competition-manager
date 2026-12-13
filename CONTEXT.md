@@ -19,7 +19,7 @@ A member who has left but whose record and history stay. They get no upload or v
 _Avoid_: Archived member, former member (that's a deleted one)
 
 **Deleting a member**:
-Removing everything the club holds about a member, whether an admin does it from the Members screen or for an erasure request. Their entries, with their images and originals, go, and so does anything else that names them. The votes they cast stay without anything that identifies them, so the scores of every competition they voted in don't change. A member can be deleted while voting is open; their entries leave that category's ballot, as a disqualified entry would.
+Deleting the member's record, whether an admin does it from the Members screen or for an erasure request. Their entries, with their images and originals, go, and so do their links, settings and every log entry about them. Votes matched to the member lose their name but still count, so the scores of every competition they voted in don't change. A password vote under a different or earlier name keeps the name typed (see Voter). A member can be deleted while voting is open; their entries leave that category's ballot, as a disqualified entry would.
 _Avoid_: Erasing (except for WordPress's own tool), removing a member
 
 **Member page**:
@@ -106,6 +106,7 @@ The score one entry got on one ballot.
 
 **Voter**:
 Whoever casts a ballot. A link voter is a member, proved by their voting link. A judge is proved by their judge link. A named voter is a name given with the club's voting password, taken on trust. Names that differ only in case, accents or surrounding spaces belong to the same voter, so "Seán" and "sean" are one voter.
+Exports and deletions match password votes by the member's current name alone. They miss votes under other names and can't tell people with the same name apart. We accept this because renaming votes or matching earlier names could attribute someone else's votes to the member. Emailed voting links identify the member directly.
 Asking for a voting link replaces the member's earlier one. That's an accepted trade-off: anyone who knows a member's email can make their earlier link stop working, at most once every 5 minutes, but the member always receives the newest link, so no votes are lost.
 _Avoid_: User, member (for a named voter)
 
@@ -159,7 +160,7 @@ _Avoid_: Snapshot, frozen results
 The club's one choice of who sees published results: private, public, or public with past competitions. While private, the results page and the top three page show a competition's results, the latest one's included, only with that competition's results share link, which members get in the results email, and without it they say the results aren't public; there are no past competitions either, since they show published results. Public shows them to anyone, and the third choice adds the past competitions page. A new install starts private. A club upgrading to 0.6.0 with competitions, or with past competitions on, kept its results public, and every competition without a share link got one. It doesn't change a member's page.
 
 **Former member**:
-How recorded results show an entry whose member has since been deleted, for whatever reason. No name is kept, the image went with the entry, and the entry keeps its position. The votes a deleted member cast are a former member's too: they still count, and a ballot cast under their name shows as "Former member #" and the number their record had, so each deleted voter stays distinct.
+How recorded results show an entry whose member has since been deleted, for whatever reason. No name is kept, the image went with the entry, and the entry keeps its position. Votes matched to a deleted member still count, and a ballot cast under their current name shows as "Former member #" and the number their record had.
 
 ### Email
 
