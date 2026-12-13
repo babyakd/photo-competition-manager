@@ -187,6 +187,7 @@ class Competition_Settings {
 				'click_image_to_zoom' => false, // Whether images are clickable to open full-size in voting form.
 				'ui_type'             => 'default',
 				'several_categories'  => false, // Whether several categories can take votes at once.
+				'give_awards'         => false, // Whether the judges give Gold, Silver, Bronze and two Honourable Mentions.
 			),
 			'slideshow'       => array(
 				'duration_seconds'    => 10,

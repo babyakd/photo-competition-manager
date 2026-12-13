@@ -10,7 +10,8 @@
  * (bool): whether votes exist, so who scores can't move between members and
  * judges. $data['several'] (bool): several categories take votes at once.
  * $data['several_locked'] (bool): whether a category has started voting, so
- * that can't change. $data['password_value'] (string):
+ * that can't change. $data['give_awards'] (bool): whether the judges give
+ * awards. $data['password_value'] (string):
  * plaintext password to prefill, or '' when unset/legacy-hashed.
  * $data['is_legacy_hash'] (bool): whether a legacy phpass-style password
  * hash is stored. $data['click_to_zoom'] (bool). $data['voting_ui_type']
@@ -116,6 +117,14 @@ echo '<p>';
 echo '<label for="score_matrix">' . esc_html__( 'Score Matrix (comma-separated)', 'photo-competition-manager' ) . '</label><br />';
 echo '<input type="text" id="score_matrix" name="score_matrix" value="' . esc_attr( $data['score_matrix_text'] ) . '" class="regular-text" />';
 echo '<span class="description">' . esc_html__( 'E.g., 9, 8, 7, 6, 5', 'photo-competition-manager' ) . '</span>';
+echo '</p>';
+
+echo '<p>';
+echo '<label for="give_awards">';
+echo '<input type="checkbox" id="give_awards" name="give_awards" value="1"' . checked( $data['give_awards'], true, false ) . ' />';
+echo ' ' . esc_html__( 'Give awards', 'photo-competition-manager' );
+echo '</label><br />';
+echo '<span class="description">' . esc_html__( 'After scoring, the judges pick a Gold, a Silver, a Bronze and two Honourable Mentions in each category and grade, and you enter them on the Awards page. Results can\'t be published until every award is given.', 'photo-competition-manager' ) . '</span>';
 echo '</p>';
 
 echo '<h3>' . esc_html__( 'Slideshow', 'photo-competition-manager' ) . '</h3>';
