@@ -11,7 +11,9 @@ use PhotoCompetitionManager\Frontend\Voting_Shortcode;
 use PhotoCompetitionManager\Tests\Type_Fixtures;
 use PhotoCompetitionManager\Repository\Competitions_Repository;
 use PhotoCompetitionManager\Repository\Votes_Repository;
+use PhotoCompetitionManager\Service\Actor;
 use PhotoCompetitionManager\Service\Competition_Workflow;
+use PhotoCompetitionManager\Service\Entries;
 use PhotoCompetitionManager\Tests\Admin\Redirect_Exception;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
 use PhotoCompetitionManager\Tests\Member_Fixtures;
@@ -266,5 +268,19 @@ class Voting_Shortcode_Password_Test extends WP_UnitTestCase {
 		parse_str( wp_parse_url( $redirect, PHP_URL_QUERY ), $_GET );
 		$this->assertStringContainsString( 'Check If Voting Is Open', $this->view() );
 		$this->assertSame( 3, $this->vote_count() );
+	}
+
+	public function test_a_voter_gets_the_thank_you_page_when_the_only_other_open_category_lost_its_entries(): void {
+		$competitions = new Competitions_Repository();
+		$settings     = json_decode( $competitions->find( $this->competition_id )->settings, true );
+
+		$settings['voting']['several_categories'] = true;
+		$competitions->update( $this->competition_id, array( 'settings' => $settings ) );
+		Workflow_Fixtures::set_stage( $this->competition_id, 'mono', Competition_Workflow::STAGE_VOTING );
+		$this->assertTrue( ( new Entries() )->remove( Actor::admin(), $this->competition_id, $this->images['mono'][0] ) );
+
+		parse_str( wp_parse_url( $this->submit_ballot( $this->full_ballot() ), PHP_URL_QUERY ), $_GET );
+
+		$this->assertStringContainsString( 'Thank you for voting! Your votes have been recorded.', $this->view() );
 	}
 }

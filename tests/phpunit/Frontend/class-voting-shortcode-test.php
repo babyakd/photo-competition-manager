@@ -19,7 +19,9 @@ use PhotoCompetitionManager\Repository\Logs_Repository;
 use PhotoCompetitionManager\Repository\Members_Repository;
 use PhotoCompetitionManager\Repository\Votes_Repository;
 use PhotoCompetitionManager\Repository\Voting_Token_Repository;
+use PhotoCompetitionManager\Service\Actor;
 use PhotoCompetitionManager\Service\Competition_Workflow;
+use PhotoCompetitionManager\Service\Entries;
 use PhotoCompetitionManager\Tests\Admin\Redirect_Exception;
 use PhotoCompetitionManager\Tests\Entry_Fixtures;
 use PhotoCompetitionManager\Tests\Workflow_Fixtures;
@@ -923,6 +925,20 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 		$_POST = array();
 		$this->assertStringContainsString( 'Check If Voting Is Open', $this->shortcode->render() );
 		$this->assertSame( 2, $this->vote_count() );
+	}
+
+	public function test_a_judge_gets_the_thank_you_page_when_the_only_other_open_category_lost_its_entries(): void {
+		$token = $this->make_judged_with_judge();
+		$this->update_voting( array( 'several_categories' => true ) );
+		$this->set_open_categories( array( 'colour', 'mono' ) );
+		$this->view_page();
+		$this->assertTrue( ( new Entries() )->remove( Actor::admin(), (int) $this->competition->id, $this->images['mono'] ) );
+
+		$redirect = $this->submit_judge_ballot( $token, 'colour', array( $this->images['colour'] => 5 ) );
+		parse_str( wp_parse_url( $redirect, PHP_URL_QUERY ), $_GET );
+		$_POST = array();
+
+		$this->assertStringContainsString( 'Thank you, your scores have been recorded.', $this->shortcode->render() );
 	}
 
 	public function test_a_judge_is_told_which_open_categories_wait_after_this_one(): void {

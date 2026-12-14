@@ -409,6 +409,18 @@ class Voting_Shortcode {
 	}
 
 	/**
+	 * Whether a category has anything to vote on. An admin can remove a
+	 * category's last entry while it's open, and that leaves no ballot to cast.
+	 *
+	 * @param object $competition Competition object.
+	 * @param string $category    Category slug.
+	 * @return bool
+	 */
+	private function has_entries( object $competition, string $category ): bool {
+		return array() !== $this->workflow->judged_entries( $competition, $category );
+	}
+
+	/**
 	 * Name the completed category only when this voter has submitted it.
 	 *
 	 * @param object $competition Competition object.
@@ -474,7 +486,10 @@ class Voting_Shortcode {
 		// A refused ballot's category stays on screen with the scores as they were entered.
 		$open_categories = $this->workflow->categories_accepting_votes( $competition );
 		$unscored        = array_values( array_filter( $open_categories, fn( string $open ) => ! $this->ballots->has_cast( $competition, $open, $voter ) ) );
-		$category        = $this->refused['category'] ?? '';
+		if ( '' !== $outcome ) {
+			$unscored = array_values( array_filter( $unscored, fn( string $open ) => $this->has_entries( $competition, $open ) ) );
+		}
+		$category = $this->refused['category'] ?? '';
 		if ( '' === $category ) {
 			$category = $unscored[0] ?? '';
 		}
@@ -613,7 +628,7 @@ class Voting_Shortcode {
 		if ( '' !== $outcome ) {
 			$message = $voter ? $this->progress_notice( $competition, $settings, $voter, $outcome ) : '';
 			if ( $voter ) {
-				$voting_categories = array_filter( $voting_categories, fn( $cat ) => ! $this->ballots->has_cast( $competition, $cat['slug'], $voter ) );
+				$voting_categories = array_filter( $voting_categories, fn( $cat ) => $this->has_entries( $competition, $cat['slug'] ) && ! $this->ballots->has_cast( $competition, $cat['slug'], $voter ) );
 			}
 			if ( '' === $message || ! $voting_categories ) {
 				return $this->render_outcome( $competition, $outcome, 'password' );
