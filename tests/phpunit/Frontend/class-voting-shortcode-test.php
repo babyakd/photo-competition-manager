@@ -899,12 +899,29 @@ class Voting_Shortcode_Test extends WP_UnitTestCase {
 		$this->set_open_categories( array( 'colour', 'mono' ) );
 		$this->view_page();
 
-		$this->assertStringContainsString( 'ballot=cast', $this->submit_judge_ballot( $token, 'colour', array( $this->images['colour'] => 5 ) ) );
+		$scores = array( $this->images['colour'] => 5 );
+		foreach ( array( 'cast', 'already_cast' ) as $outcome ) {
+			$redirect = $this->submit_judge_ballot( $token, 'colour', $scores );
+			$this->assertStringContainsString( 'ballot=' . $outcome, $redirect );
+			parse_str( wp_parse_url( $redirect, PHP_URL_QUERY ), $_GET );
+			$_POST = array();
+			$html  = $this->shortcode->render();
+			$this->assertStringContainsString( 'cast' === $outcome ? 'Thank you, your scores for Colour have been recorded.' : 'Your scores for Colour have already been recorded.', $html );
+			$this->assertStringContainsString( 'Now score Mono.', $html );
+			$this->assertStringContainsString( 'name="category" value="mono"', $html );
+			$this->assertStringNotContainsString( 'name="category" value="colour"', $html );
+			$this->assertSame( 1, $this->vote_count() );
+		}
 
+		// Returning through the original judge link also resumes at Mono.
+		$_GET = array( 'judge' => $token );
+		$this->assertStringContainsString( 'name="category" value="mono"', $this->shortcode->render() );
+
+		$redirect = $this->submit_judge_ballot( $token, 'mono', array( $this->images['mono'] => 5 ) );
+		$this->assertStringContainsString( 'ballot=cast', $redirect );
+		parse_str( wp_parse_url( $redirect, PHP_URL_QUERY ), $_GET );
 		$_POST = array();
-		$html  = $this->shortcode->render();
-		$this->assertStringContainsString( 'name="category" value="mono"', $html );
-		$this->assertStringContainsString( 'ballot=cast', $this->submit_judge_ballot( $token, 'mono', array( $this->images['mono'] => 5 ) ) );
+		$this->assertStringContainsString( 'Check If Voting Is Open', $this->shortcode->render() );
 		$this->assertSame( 2, $this->vote_count() );
 	}
 
